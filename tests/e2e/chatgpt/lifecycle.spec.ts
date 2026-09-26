@@ -16,9 +16,9 @@ import {
 } from "./chatgpt-fixture";
 import type { Page } from "@playwright/test";
 
-// mainが1340px（ウィンドウ1600px、サイドバー260px）のときの本文と横長ブロックの位置と幅。
-const TEXT_AT_1600 = { left: 330, width: 1200 };
-const WIDE_AT_1600 = { left: 293.5, width: 1273 };
+// mainが1340px（ウィンドウ1600px、サイドバー260px）のときの会話列の内側の位置と幅。本文もコードもこの列にそろう。
+// キャンバス = 1340 − 2 × 33.5 = 1273px、左端 = 260 + (1340 − 1273) / 2 = 293.5px。
+const COLUMN_AT_1600 = { left: 293.5, width: 1273 };
 
 // ページのconsoleエラーと未処理の例外を集める。content scriptの失敗もconsole.errorとして届く。
 function collectErrors(page: Page): string[] {
@@ -65,7 +65,7 @@ test("OFF from the popup restores the original DOM exactly and ON applies the la
   await setChatGptEnabled(popup, true);
   await expectLayoutMode(page, "wide");
   expect(await documentSnapshot(page)).not.toBe(original);
-  expectBox(await measure(page, "#long-paragraph"), TEXT_AT_1600, "text while ON");
+  expectBox(await measure(page, "#long-paragraph"), COLUMN_AT_1600, "text while ON");
   await expect(popup.tabStatus).toHaveText("This tab: Active");
 
   await setChatGptEnabled(popup, false);
@@ -76,8 +76,8 @@ test("OFF from the popup restores the original DOM exactly and ON applies the la
 
   await setChatGptEnabled(popup, true);
   await expectLayoutMode(page, "wide");
-  expectBox(await measure(page, "#long-paragraph"), TEXT_AT_1600, "text after ON again");
-  expectBox(await measure(page, "#code-block"), WIDE_AT_1600, "code after ON again");
+  expectBox(await measure(page, "#long-paragraph"), COLUMN_AT_1600, "text after ON again");
+  expectBox(await measure(page, "#code-block"), COLUMN_AT_1600, "code after ON again");
   expect(errors).toEqual([]);
 });
 
@@ -92,15 +92,15 @@ test("rapid ON/OFF switching settles on the last value without leftovers or erro
   await page.bringToFront();
   await expectLayoutMode(page, "wide");
   await waitForFrames(page);
-  expectBox(await measure(page, "#long-paragraph"), TEXT_AT_1600, "text after rapid switching");
-  // 監視が1つだけ動いていれば、追加したコードブロックが次のフレームで1回だけ分類される。
+  expectBox(await measure(page, "#long-paragraph"), COLUMN_AT_1600, "text after rapid switching");
+  // 監視が1つだけ動いていれば、Reactが足した会話列が次のフレームで1回だけ印を付けられる。
   await page.evaluate(() => {
-    const code = Object.assign(document.createElement("div"), { id: "after-rapid" });
-    code.innerHTML = '<div data-markdown-copy="code" data-theme="dark"><code>added</code></div>';
-    document.getElementById("answer-code")!.append(code);
+    const column = Object.assign(document.createElement("div"), { id: "after-rapid" });
+    column.setAttribute("data-thread-user-message-navigation-content", "true");
+    document.querySelector(".thread-content")!.append(column);
   });
   await waitForFrames(page);
-  expect(await page.locator("#after-rapid").getAttribute("class")).toBe("uic-chatgpt-wide-block");
+  expect(await page.locator("#after-rapid").getAttribute("class")).toBe("uic-chatgpt-thread");
 
   await page.evaluate(() => document.getElementById("after-rapid")!.remove());
   await toggleRapidly(setup, 30, false);
@@ -110,9 +110,9 @@ test("rapid ON/OFF switching settles on the last value without leftovers or erro
   expect(await documentSnapshot(page)).toBe(original);
   // OFFの後は監視が止まっており、DOMが変わっても印は付かない。
   await page.evaluate(() => {
-    const code = Object.assign(document.createElement("div"), { id: "after-off" });
-    code.innerHTML = '<div data-markdown-copy="code" data-theme="dark"><code>added</code></div>';
-    document.getElementById("answer-code")!.append(code);
+    const column = Object.assign(document.createElement("div"), { id: "after-off" });
+    column.setAttribute("data-thread-user-message-navigation-content", "true");
+    document.querySelector(".thread-content")!.append(column);
   });
   await waitForFrames(page, 3);
   expect(await extensionTraces(page)).toEqual([]);
@@ -129,8 +129,8 @@ test("SPA navigation follows conversations, leaves no marks on other pages, and 
   // 別の会話へ移る。Reactが会話の一覧を描き替える動きを再現する。
   await replaceWithTemplate(page, "#conversation-turns", "second-conversation-turns", "/c/fixture-second");
   await waitForFrames(page);
-  expectBox(await measure(page, "#second-paragraph"), TEXT_AT_1600, "second conversation text");
-  expectBox(await measure(page, "#second-code"), WIDE_AT_1600, "second conversation code");
+  expectBox(await measure(page, "#second-paragraph"), COLUMN_AT_1600, "second conversation text");
+  expectBox(await measure(page, "#second-code"), COLUMN_AT_1600, "second conversation code");
 
   // GPT一覧へ移る。mainの中身がターンも会話画面の入力欄もない画面に替わる。
   await replaceWithTemplate(page, "main", "gpts-main-content", "/gpts");
@@ -145,7 +145,7 @@ test("SPA navigation follows conversations, leaves no marks on other pages, and 
   }, conversationMain.replace(/ ?uic-chatgpt-[\w-]+/g, ""));
   await expectLayoutMode(page, "wide");
   await waitForFrames(page);
-  expectBox(await measure(page, "#long-paragraph"), TEXT_AT_1600, "text after coming back");
+  expectBox(await measure(page, "#long-paragraph"), COLUMN_AT_1600, "text after coming back");
 
   // main要素ごと新しい要素に替わった後も、ウィンドウ幅の変化に追従する。
   await page.evaluate(() => {
@@ -158,7 +158,7 @@ test("SPA navigation follows conversations, leaves no marks on other pages, and 
   await expectLayoutMode(page, "compact");
   await page.setViewportSize({ width: 2200, height: 900 });
   await expectLayoutMode(page, "wide");
-  await expect.poll(async () => (await measure(page, "#long-paragraph")).width).toBeCloseTo(1400, 0);
+  await expect.poll(async () => (await measure(page, "#long-paragraph")).width).toBeCloseTo(1680, 0);
   expect(errors).toEqual([]);
 });
 

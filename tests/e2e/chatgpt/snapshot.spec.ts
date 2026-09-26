@@ -38,37 +38,35 @@ const CONVERSATION_SNAPSHOTS = [
 // 新規チャット画面のスナップショット。パス"/"で配信する。
 const NEW_CHAT_SNAPSHOT = { file: "uic-snap-chatgpt-newchat.html", url: "https://chatgpt.com/" } as const;
 
-// 1つの画面幅での期待値（px）。textは本文、wideはコードとブロック数式、composerは入力欄のform、userRightは吹き出しの右端（本文の右端と同じ）。
+// 1つの画面幅での期待値（px）。columnは会話列の内側で、本文、コード、数式、入力欄はすべてこの左端と幅になる。
+// userRightは吹き出しの右端（列の右端と同じ）。
 // スナップショットはサイドバーを閉じた状態（幅52pxのレール）で、mainは左に1pxの枠線を持つ。会話の領域は左端53px、幅はウィンドウ幅 − 53px。
 interface ExpectedLayout {
   readonly viewport: number;
   readonly mode: "wide" | "compact";
-  readonly text: { left: number; width: number };
-  readonly wide: { left: number; width: number };
-  readonly composer: { left: number; width: number };
+  readonly column: { left: number; width: number };
   readonly userRight: number;
 }
 
 // 期待値は docs/sites/chatgpt.md の式から手で計算した値。中心は 53 + 領域の幅 / 2。
 const EXPECTED_LAYOUTS: readonly ExpectedLayout[] = [
-  // 領域1403px: 余白35.08px、キャンバス1332.84px、本文1200px。中心754.5px。
-  { viewport: 1456, mode: "wide", text: { left: 154.5, width: 1200 }, wide: { left: 88.08, width: 1332.84 }, composer: { left: 154.5, width: 1200 }, userRight: 1354.5 },
-  // 領域1867px: キャンバス1680px（上限）、本文1400px（上限）。中心986.5px。
-  { viewport: 1920, mode: "wide", text: { left: 286.5, width: 1400 }, wide: { left: 146.5, width: 1680 }, composer: { left: 286.5, width: 1400 }, userRight: 1686.5 },
-  // 領域2507px: キャンバス1680px、本文1400px。中心1306.5px。
-  { viewport: 2560, mode: "wide", text: { left: 606.5, width: 1400 }, wide: { left: 466.5, width: 1680 }, composer: { left: 606.5, width: 1400 }, userRight: 2006.5 },
-  // 領域1047px: 余白26.18px、キャンバス994.64px。本文の下限1200pxより狭いため、本文もキャンバス幅になる。中心576.5px。
-  { viewport: 1100, mode: "wide", text: { left: 79.18, width: 994.64 }, wide: { left: 79.18, width: 994.64 }, composer: { left: 79.18, width: 994.64 }, userRight: 1073.82 },
+  // 領域1403px: 余白35.08px、キャンバス1332.84px。中心754.5px。
+  { viewport: 1456, mode: "wide", column: { left: 88.08, width: 1332.84 }, userRight: 1420.92 },
+  // 領域1867px: キャンバス1680px（上限）。中心986.5px。
+  { viewport: 1920, mode: "wide", column: { left: 146.5, width: 1680 }, userRight: 1826.5 },
+  // 領域2507px: キャンバス1680px（上限）。中心1306.5px。
+  { viewport: 2560, mode: "wide", column: { left: 466.5, width: 1680 }, userRight: 2146.5 },
+  // 領域1047px: 余白26.18px、キャンバス994.64px。中心576.5px。
+  { viewport: 1100, mode: "wide", column: { left: 79.18, width: 994.64 }, userRight: 1073.82 },
   // 領域847px: compact。ChatGPT標準の表示で、856px未満のためChatGPT自身が列を40rem（640px）に狭める。中心476.5px。
-  { viewport: 900, mode: "compact", text: { left: 156.5, width: 640 }, wide: { left: 156.5, width: 640 }, composer: { left: 156.5, width: 640 }, userRight: 796.5 },
+  { viewport: 900, mode: "compact", column: { left: 156.5, width: 640 }, userRight: 796.5 },
 ];
 
-// assistant本文のうち、本文幅で表示されるべきブロック。コードブロックを含む箇条書きは横長ブロックになるため除く。
-const TEXT_BLOCKS =
-  '[data-markdown-text-style="assistant-message"] > :is(p, h1, h2, h3, h4, blockquote, hr), [data-markdown-text-style="assistant-message"] > :is(ul, ol):not(:has([data-markdown-copy][data-theme]))';
-// 会話キャンバス幅まで広がるべきブロック。コードブロックの外枠とブロック数式。
+// assistant本文の段落、見出し、箇条書き、引用、区切り線。
+const TEXT_BLOCKS = '[data-markdown-text-style="assistant-message"] > :is(p, h1, h2, h3, h4, ul, ol, blockquote, hr)';
+// コードブロックの外枠とブロック数式。
 const WIDE_BLOCKS = '[data-markdown-text-style="assistant-message"] :is([data-markdown-copy][data-theme], [data-math-display="true"])';
-// 表の外枠。ChatGPTは表の幅を内容に合わせるため、左端と上限だけを確かめる。
+// 表の外枠。ChatGPTは表の幅を内容に合わせるため、左端と右端の上限だけを確かめる。
 const TABLES = '[data-markdown-text-style="assistant-message"] > [data-markdown-table]';
 const COMPOSER = "form[data-chatgpt-composer]";
 const USER_BUBBLES = "[data-user-message-bubble]";
@@ -97,7 +95,7 @@ function screenshotPath(fileName: string): string {
   return directory === undefined ? test.info().outputPath(fileName) : `${directory}/${fileName}`;
 }
 
-// 最初の横長ブロックが画面の中央に来るようにスクロールしてからスクリーンショットを撮る。
+// 最初のコードブロックかブロック数式が画面の中央に来るようにスクロールしてからスクリーンショットを撮る。
 // スナップショットはReactが動かず、幅を変えても仮想スクロールの高さが変わらないため、そのままでは空白だけが写ることがある。
 async function screenshotAroundWideBlock(page: Page, fileName: string): Promise<void> {
   await page.locator(WIDE_BLOCKS).first().evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -121,35 +119,35 @@ async function measureAll(page: Page, selector: string): Promise<HorizontalBox[]
   );
 }
 
-// 本文、横長ブロック、表、入力欄、userの吹き出しが期待どおりに並んでいるかを確かめ、実測値を返す。
+// 本文、コード、数式、表、入力欄が同じ列にそろい、userの吹き出しが列の右端に寄っているかを確かめ、実測値を返す。
 async function expectSnapshotLayout(page: Page, name: string, expected: ExpectedLayout): Promise<Record<string, HorizontalBox>> {
   const label = `${name} ${expected.viewport}px`;
   const texts = await measureAll(page, TEXT_BLOCKS);
   const wides = await measureAll(page, WIDE_BLOCKS);
   expect(texts.length, `${label} text blocks`).toBeGreaterThan(0);
-  expect(wides.length, `${label} wide blocks`).toBeGreaterThan(0);
-  texts.forEach((box, index) => expectBox(box, expected.text, `${label} text #${index}`));
-  wides.forEach((box, index) => expectBox(box, expected.wide, `${label} wide #${index}`));
+  expect(wides.length, `${label} code and math blocks`).toBeGreaterThan(0);
+  texts.forEach((box, index) => expectBox(box, expected.column, `${label} text #${index}`));
+  wides.forEach((box, index) => expectBox(box, expected.column, `${label} code or math #${index}`));
 
-  const wideRight = expected.wide.left + expected.wide.width;
+  const columnRight = expected.column.left + expected.column.width;
   for (const [index, box] of (await measureAll(page, TABLES)).entries()) {
-    expectBox(box, { left: expected.wide.left }, `${label} table #${index}`);
-    expect(box.right, `${label} table #${index} right`).toBeLessThanOrEqual(wideRight + 0.5);
+    expectBox(box, { left: expected.column.left }, `${label} table #${index}`);
+    expect(box.right, `${label} table #${index} right`).toBeLessThanOrEqual(columnRight + 0.5);
   }
 
   const composer = await measure(page, COMPOSER);
-  expectBox(composer, expected.composer, `${label} composer`);
+  expectBox(composer, expected.column, `${label} composer`);
 
   const bubbles = await measureAll(page, USER_BUBBLES);
   expect(bubbles.length, `${label} user bubbles`).toBeGreaterThan(0);
   bubbles.forEach((box, index) => {
     expectBox(box, { right: expected.userRight }, `${label} user bubble #${index}`);
-    // 吹き出しの上限はChatGPTの指定どおり会話列の内側（本文幅）の70%。
-    expect(box.width, `${label} user bubble #${index} width`).toBeLessThanOrEqual(expected.text.width * 0.7 + 0.5);
+    // 吹き出しの上限はChatGPTの指定どおり会話列の内側の70%。
+    expect(box.width, `${label} user bubble #${index} width`).toBeLessThanOrEqual(expected.column.width * 0.7 + 0.5);
   });
 
   expect(await pageHorizontalOverflow(page), `${label} horizontal overflow`).toEqual({ document: 0, body: 0, main: 0, scrollRoot: 0 });
-  return { text: texts[0]!, wide: wides[0]!, composer };
+  return { text: texts[0]!, codeOrMath: wides[0]!, composer };
 }
 
 test.skip(SNAPSHOT_DIR === undefined, "UIC_SNAPSHOT_DIR is not set; the real-DOM snapshot tests run only on a local machine");
@@ -163,7 +161,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 for (const snapshot of CONVERSATION_SNAPSHOTS) {
-  test(`${snapshot.name}: text, wide blocks, composer and user bubbles line up at each window width`, async ({ context }) => {
+  test(`${snapshot.name}: text, code, tables, math, composer and user bubbles share one column at each window width`, async ({ context }) => {
     const page = await openSnapshot(context, snapshot.url, EXPECTED_LAYOUTS[0]!.viewport);
     await page.bringToFront();
     const measured: string[] = [];

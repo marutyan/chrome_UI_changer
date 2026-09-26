@@ -8,7 +8,6 @@ namespace ChatGptLayoutStyleTests {
   const WIDE_METRICS: UiChanger.ChatGpt.LayoutMetrics = {
     mainWidthPx: 1340,
     gutterPx: 33.5,
-    textWidthPx: 1200,
     canvasWidthPx: 1273,
     compact: false,
   };
@@ -17,7 +16,6 @@ namespace ChatGptLayoutStyleTests {
   const COMPACT_METRICS: UiChanger.ChatGpt.LayoutMetrics = {
     mainWidthPx: 800,
     gutterPx: 20,
-    textWidthPx: 760,
     canvasWidthPx: 760,
     compact: true,
   };
@@ -39,7 +37,6 @@ namespace ChatGptLayoutStyleTests {
     new LayoutStyleWriter(asElement(html)).apply(WIDE_METRICS);
 
     assert.equal(html.getAttribute("data-uic-chatgpt-layout"), "wide");
-    assert.equal(html.style.getPropertyValue("--uic-chatgpt-text-width"), "1200px");
     assert.equal(html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1273px");
   });
 
@@ -107,6 +104,6 @@ namespace ChatGptLayoutStyleTests {
     writer.apply(WIDE_METRICS);
 
     assert.equal(html.getAttribute("data-uic-chatgpt-layout"), "wide");
-    assert.equal(html.style.getPropertyValue("--uic-chatgpt-text-width"), "1200px");
+    assert.equal(html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1273px");
   });
 }

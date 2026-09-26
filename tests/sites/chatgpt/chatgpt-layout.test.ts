@@ -47,14 +47,10 @@ namespace ChatGptLayoutTests {
     return { layout, parts, frames, mutations: watchers.mutations!, resizes: watchers.resizes!, original };
   }
 
-  // 実画面と同じ入れ子のコードブロックを作る。
-  function codeBlock(): ChatGptTestDom.FakeElement {
-    return h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("div", { class: "overflow-auto" }, h("code"))));
-  }
-
   // 段落、見出し、コードブロックを持つassistantの回答と、userの発言からなる会話画面を作る。markdownは本文の入れ物。
   function createConversation(): { parts: ChatGptTestDom.ConversationParts; markdown: ChatGptTestDom.FakeElement } {
-    const assistant = createTurn("assistant", 2, h("p"), h("h2"), codeBlock());
+    const code = h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("div", { class: "overflow-auto" }, h("code"))));
+    const assistant = createTurn("assistant", 2, h("p"), h("h2"), code);
     const parts = createConversationDocument(createTurn("user", 1, h("div")).turn, assistant.turn);
     return { parts, markdown: assistant.content };
   }
@@ -74,11 +70,10 @@ namespace ChatGptLayoutTests {
     assert.equal(harness.layout.getStatus(), "applied");
     assert.equal(parts.html.getAttribute("data-uic-chatgpt-layout"), "wide");
     assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1273px");
-    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-text-width"), "1200px");
     assert.equal(parts.column.getAttribute("class"), "mx-auto w-full max-w-(--thread-body-max-width) px-toolbar uic-chatgpt-thread");
     assert.equal(parts.composerFrame.classList.contains("uic-chatgpt-composer-frame"), true);
-    assert.equal(markdown.children[0]?.hasAttribute("class"), false);
-    assert.equal(markdown.children[2]?.getAttribute("class"), "uic-chatgpt-wide-block");
+    // 本文のブロックには印を付けない。幅は会話列の変数だけで決まる。
+    assert.deepEqual(findExtensionTraces(markdown), []);
     assert.equal(harness.mutations.active, true);
     assert.equal(harness.resizes.target, parts.main);
   });
@@ -130,23 +125,23 @@ namespace ChatGptLayoutTests {
   });
 
   test("many DOM changes in one frame are applied once on the next frame", () => {
-    const { parts, markdown } = createConversation();
+    const { parts } = createConversation();
     const harness = createHarness(parts);
     harness.layout.enable();
 
-    // ストリーミング中の回答へブロックが追加され続ける状態を再現する。
-    const streamedParagraph = h("p");
-    const streamedCode = codeBlock();
-    markdown.append(streamedParagraph);
+    // Reactが会話列を作り直す状態を再現する。古い列の削除と新しい列の追加が同じフレームに届く。
+    const container = parts.column.parentElement!;
+    const newColumn = h("div", { "data-thread-user-message-navigation-content": "true" });
+    parts.column.remove();
     harness.mutations.notify();
-    markdown.append(streamedCode);
+    container.append(newColumn);
     harness.mutations.notify();
 
     assert.equal(harness.frames.pending.size, 1);
-    assert.equal(streamedCode.hasAttribute("class"), false);
+    assert.equal(newColumn.hasAttribute("class"), false);
     harness.frames.runFrame();
-    assert.equal(streamedCode.getAttribute("class"), "uic-chatgpt-wide-block");
-    assert.equal(streamedParagraph.hasAttribute("class"), false);
+    assert.equal(newColumn.getAttribute("class"), "uic-chatgpt-thread");
+    assert.deepEqual(findExtensionTraces(parts.column), []);
   });
 
   test("a frame queued before disable does not re-apply the layout", () => {
@@ -170,8 +165,8 @@ namespace ChatGptLayoutTests {
     harness.layout.enable();
     const oldTurns = [...parts.turns.children];
 
-    const nextCode = codeBlock();
-    parts.turns.replaceChildren(createTurn("assistant", 1, h("p"), nextCode).turn);
+    const nextTurn = createTurn("assistant", 1, h("p")).turn;
+    parts.turns.replaceChildren(nextTurn);
     harness.mutations.notify();
     harness.frames.runFrame();
 
@@ -179,7 +174,7 @@ namespace ChatGptLayoutTests {
       assert.deepEqual(findExtensionTraces(turn), []);
     }
     assert.deepEqual(findExtensionTraces(markdown), []);
-    assert.equal(nextCode.getAttribute("class"), "uic-chatgpt-wide-block");
+    assert.deepEqual(findExtensionTraces(nextTurn), []);
     assert.equal(parts.column.classList.contains("uic-chatgpt-thread"), true);
     assert.equal(harness.layout.getStatus(), "applied");
   });
@@ -226,7 +221,7 @@ namespace ChatGptLayoutTests {
 
     assert.equal(harness.resizes.target, newMain);
     assert.deepEqual(findExtensionTraces(oldMain), []);
-    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-text-width"), "1280px");
+    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1520px");
   });
 
   test("resizing follows the sidebar and window width across the compact boundary", () => {
@@ -245,7 +240,7 @@ namespace ChatGptLayoutTests {
       assert.equal(parts.html.getAttribute("data-uic-chatgpt-layout"), mode, `width ${width}`);
       assert.equal(harness.layout.getStatus(), status, `width ${width}`);
     }
-    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-text-width"), "1280px");
+    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1520px");
     // サイズ変化は同じフレーム内で反映し、再計算を予約しない。
     assert.equal(harness.frames.pending.size, 0);
   });

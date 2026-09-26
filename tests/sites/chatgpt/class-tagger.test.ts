@@ -30,29 +30,29 @@ namespace ChatGptClassTaggerTests {
       setAttribute(name, value);
     };
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread"]]));
     const once = serialize(element);
     const writesAfterFirstApply = writes;
 
-    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread"]]));
 
     assert.equal(serialize(element), once);
     assert.equal(writes, writesAfterFirstApply);
   });
 
   test("apply removes classes that are no longer planned", () => {
-    // ストリーミング中に段落だった要素がコードブロックを含まなくなった場合や、SPA遷移で外枠が作り直された場合に、古い印を残さない。
+    // SPA遷移で会話列や外枠が作り直された場合に、古い要素へ印を残さない。
     // 移行元は付け足すだけだったため、使われなくなった要素に印が残り、幅が変わったままになっていた。
     const oldFrame = h("div", { "data-pip-obstacle": "thread-footer", class: "mx-auto w-full" });
-    const block = h("div", {});
+    const oldColumn = h("div", {});
     const newFrame = h("div", { "data-pip-obstacle": "thread-footer" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([oldFrame, ["uic-chatgpt-composer-frame"]], [block, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([oldFrame, ["uic-chatgpt-composer-frame"]], [oldColumn, ["uic-chatgpt-thread"]]));
 
     tagger.apply(plan([newFrame, ["uic-chatgpt-composer-frame"]]));
 
     assert.equal(oldFrame.getAttribute("class"), "mx-auto w-full");
-    assert.equal(block.hasAttribute("class"), false);
+    assert.equal(oldColumn.hasAttribute("class"), false);
     assert.equal(newFrame.getAttribute("class"), "uic-chatgpt-composer-frame");
     assert.equal(tagger.taggedElementCount(), 1);
   });
@@ -66,9 +66,9 @@ namespace ChatGptClassTaggerTests {
     const tagger = new ClassTagger();
     tagger.apply(
       plan(
-        [withoutClass, ["uic-chatgpt-wide-block"]],
+        [withoutClass, ["uic-chatgpt-composer-frame"]],
         [irregular, ["uic-chatgpt-thread"]],
-        [empty, ["uic-chatgpt-wide-block"]],
+        [empty, ["uic-chatgpt-thread"]],
       ),
     );
     assert.notEqual(serialize(root), before);
@@ -84,9 +84,9 @@ namespace ChatGptClassTaggerTests {
   test("clear keeps class changes the page made while the layout was active", () => {
     const element = h("div", { class: "relative w-full streaming" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread"]]));
     // ページが回答の完了時にclassを書き換えた状態を再現する。
-    element.setAttribute("class", "relative w-full uic-chatgpt-wide-block");
+    element.setAttribute("class", "relative w-full uic-chatgpt-thread");
 
     tagger.clear();
 
@@ -96,19 +96,19 @@ namespace ChatGptClassTaggerTests {
   test("apply puts back classes that the page overwrote", () => {
     const element = h("div", { class: "relative" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread"]]));
     element.setAttribute("class", "relative w-full");
 
-    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread"]]));
 
-    assert.equal(element.getAttribute("class"), "relative w-full uic-chatgpt-wide-block");
+    assert.equal(element.getAttribute("class"), "relative w-full uic-chatgpt-thread");
   });
 
   test("clear also cleans elements that were removed from the document", () => {
     const detached = h("p");
     h("div", {}, detached);
     const tagger = new ClassTagger();
-    tagger.apply(plan([detached, ["uic-chatgpt-wide-block"]]));
+    tagger.apply(plan([detached, ["uic-chatgpt-thread"]]));
     detached.remove();
 
     tagger.clear();

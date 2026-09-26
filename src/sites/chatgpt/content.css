@@ -5,36 +5,14 @@
  * :where() で詳細度を0にし、!important でChatGPTの指定だけを上書きする。
  *
  * ChatGPTは会話列と入力欄の外枠でそれぞれ --thread-content-max-width を宣言し、列の最大幅をその値と左右paddingの和にしている。
- * 両方の値を本文幅へ置き換えると、本文、userの吹き出し、操作ボタン、入力欄が同じ中央の列にそろう。
- * 列の中央寄せ、padding、吹き出しの右寄せはChatGPTの規則のまま残る。
+ * 両方の値を会話キャンバス幅へ置き換えると、本文、コード、表、数式、画像、思考時間の表示、操作ボタン、
+ * userの吹き出し、入力欄が同じ幅の列にそろう。列の中央寄せ、padding、吹き出しの右寄せはChatGPTの規則のまま残る。
  */
-
-/* 会話列と入力欄の外枠の内側を本文幅にする。 */
 html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-thread, .uic-chatgpt-composer-frame) {
-  --thread-content-max-width: var(--uic-chatgpt-text-width) !important;
-}
-
-/*
- * 横長ブロックは本文の列から左右へ同じだけはみ出させ、列と同じ中心で会話キャンバス幅まで広げる。
- * 100cqiはChatGPTが会話列の外側に置くコンテナの幅で、右側のパネルなどで会話の領域が狭いときもその外へ出さない。
- * コードは幅いっぱい、表は内容の幅（ChatGPTの指定）になり、どちらも会話キャンバスの左端から始まる。
- * overflowは指定しない。指定するとコードブロックの見出しのstickyがブロックの中で止まる。
- */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-wide-block) {
-  box-sizing: border-box;
-  max-width: min(var(--uic-chatgpt-canvas-width), 100cqi) !important;
-  margin-inline: calc((100% - min(var(--uic-chatgpt-canvas-width), 100cqi)) / 2) !important;
-}
-
-/* 画像と動画は会話キャンバスに収まるよう縮める。 */
-html[data-uic-chatgpt-layout="wide"]
-  :where(.uic-chatgpt-wide-block img, .uic-chatgpt-wide-block video, .uic-chatgpt-wide-block canvas) {
-  max-width: 100%;
-  height: auto;
-}
-
-/* 長いブロック数式は数式の中で横にスクロールさせる。 */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-wide-block .katex-display) {
-  max-width: 100%;
-  overflow-x: auto;
+  --thread-content-max-width: var(--uic-chatgpt-canvas-width) !important;
+  /*
+   * ChatGPTは表や画像を列の右へはみ出させる上限を --wide-block-panel-max-width から計算し、
+   * この値が列の幅（100%）なら、はみ出さずに列の幅までになる。右端を全要素でそろえるため、列の幅に固定する。
+   */
+  --wide-block-panel-max-width-override: 100% !important;
 }
