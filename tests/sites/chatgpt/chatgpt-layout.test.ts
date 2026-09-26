@@ -7,6 +7,7 @@ namespace ChatGptLayoutTests {
     serialize,
     findExtensionTraces,
     createConversationDocument,
+    createNewChatDocument,
     createTurn,
     FakeFrames,
     FakeMutationWatcher,
@@ -14,10 +15,13 @@ namespace ChatGptLayoutTests {
   } = ChatGptTestDom;
   const { ChatGptLayout, ClassTagger, LayoutStyleWriter, findConversationMain } = UiChanger.ChatGpt;
 
+  // ChatGptLayoutへ渡す画面。会話画面と新規チャット画面のどちらも使う。
+  type LayoutPage = Pick<ChatGptTestDom.ConversationParts, "document" | "html" | "main">;
+
   // ChatGptLayoutと、テストから操作する偽の部品一式。
   interface Harness {
     readonly layout: UiChanger.ChatGpt.ChatGptLayout;
-    readonly parts: ChatGptTestDom.ConversationParts;
+    readonly parts: LayoutPage;
     readonly frames: ChatGptTestDom.FakeFrames;
     readonly mutations: ChatGptTestDom.FakeMutationWatcher;
     readonly resizes: ChatGptTestDom.FakeResizeWatcher;
@@ -26,7 +30,7 @@ namespace ChatGptLayoutTests {
   }
 
   // 会話画面の偽DOMとChatGptLayoutを結線する。mainの幅はmainWidthPx（px）にする。
-  function createHarness(parts: ChatGptTestDom.ConversationParts, mainWidthPx = 1340): Harness {
+  function createHarness(parts: LayoutPage, mainWidthPx = 1340): Harness {
     parts.main.clientWidth = mainWidthPx;
     const frames = new FakeFrames();
     const watchers: { mutations?: ChatGptTestDom.FakeMutationWatcher; resizes?: ChatGptTestDom.FakeResizeWatcher } = {};
@@ -43,11 +47,16 @@ namespace ChatGptLayoutTests {
     return { layout, parts, frames, mutations: watchers.mutations!, resizes: watchers.resizes!, original };
   }
 
-  // 本文ブロックを持つassistantの回答と、userの発言からなる会話画面を作る。
+  // 実画面と同じ入れ子のコードブロックを作る。
+  function codeBlock(): ChatGptTestDom.FakeElement {
+    return h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("div", { class: "overflow-auto" }, h("code"))));
+  }
+
+  // 段落、見出し、コードブロックを持つassistantの回答と、userの発言からなる会話画面を作る。markdownは本文の入れ物。
   function createConversation(): { parts: ChatGptTestDom.ConversationParts; markdown: ChatGptTestDom.FakeElement } {
-    const markdown = h("div", { class: "markdown prose" }, h("p"), h("h2"), h("div", {}, h("pre")));
-    const parts = createConversationDocument(createTurn("user", 1, h("div")).turn, createTurn("assistant", 2, markdown).turn);
-    return { parts, markdown };
+    const assistant = createTurn("assistant", 2, h("p"), h("h2"), codeBlock());
+    const parts = createConversationDocument(createTurn("user", 1, h("div")).turn, assistant.turn);
+    return { parts, markdown: assistant.content };
   }
 
   // 拡張が付けた印がDOMに1つも残っていないことを確かめる。
@@ -65,8 +74,11 @@ namespace ChatGptLayoutTests {
     assert.equal(harness.layout.getStatus(), "applied");
     assert.equal(parts.html.getAttribute("data-uic-chatgpt-layout"), "wide");
     assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1273px");
-    assert.equal(markdown.children[0]?.classList.contains("uic-chatgpt-text-block"), true);
-    assert.equal(markdown.children[2]?.classList.contains("uic-chatgpt-wide-block"), true);
+    assert.equal(parts.html.style.getPropertyValue("--uic-chatgpt-text-width"), "1200px");
+    assert.equal(parts.column.getAttribute("class"), "mx-auto w-full max-w-(--thread-body-max-width) px-toolbar uic-chatgpt-thread");
+    assert.equal(parts.composerFrame.classList.contains("uic-chatgpt-composer-frame"), true);
+    assert.equal(markdown.children[0]?.hasAttribute("class"), false);
+    assert.equal(markdown.children[2]?.getAttribute("class"), "uic-chatgpt-wide-block");
     assert.equal(harness.mutations.active, true);
     assert.equal(harness.resizes.target, parts.main);
   });
@@ -124,17 +136,17 @@ namespace ChatGptLayoutTests {
 
     // ストリーミング中の回答へブロックが追加され続ける状態を再現する。
     const streamedParagraph = h("p");
-    const streamedCode = h("pre");
+    const streamedCode = codeBlock();
     markdown.append(streamedParagraph);
     harness.mutations.notify();
     markdown.append(streamedCode);
     harness.mutations.notify();
 
     assert.equal(harness.frames.pending.size, 1);
-    assert.equal(streamedParagraph.hasAttribute("class"), false);
+    assert.equal(streamedCode.hasAttribute("class"), false);
     harness.frames.runFrame();
-    assert.equal(streamedParagraph.getAttribute("class"), "uic-chatgpt-text-block");
     assert.equal(streamedCode.getAttribute("class"), "uic-chatgpt-wide-block");
+    assert.equal(streamedParagraph.hasAttribute("class"), false);
   });
 
   test("a frame queued before disable does not re-apply the layout", () => {
@@ -158,8 +170,8 @@ namespace ChatGptLayoutTests {
     harness.layout.enable();
     const oldTurns = [...parts.turns.children];
 
-    const nextMarkdown = h("div", { class: "markdown" }, h("p"));
-    parts.turns.replaceChildren(createTurn("assistant", 1, nextMarkdown).turn);
+    const nextCode = codeBlock();
+    parts.turns.replaceChildren(createTurn("assistant", 1, h("p"), nextCode).turn);
     harness.mutations.notify();
     harness.frames.runFrame();
 
@@ -167,7 +179,8 @@ namespace ChatGptLayoutTests {
       assert.deepEqual(findExtensionTraces(turn), []);
     }
     assert.deepEqual(findExtensionTraces(markdown), []);
-    assert.equal(nextMarkdown.children[0]?.getAttribute("class"), "uic-chatgpt-text-block");
+    assert.equal(nextCode.getAttribute("class"), "uic-chatgpt-wide-block");
+    assert.equal(parts.column.classList.contains("uic-chatgpt-thread"), true);
     assert.equal(harness.layout.getStatus(), "applied");
   });
 
@@ -279,19 +292,22 @@ namespace ChatGptLayoutTests {
     assert.equal(harness.layout.getStatus(), "unavailable");
   });
 
-  test("the first message of a new chat moves the composer frame without leaving a stale class", () => {
-    const parts = createConversationDocument();
-    const harness = createHarness(parts);
+  test("the new chat screen stays untouched and the first message applies the layout", () => {
+    const newChat = createNewChatDocument();
+    const harness = createHarness(newChat);
     harness.layout.enable();
-    const composerParent = parts.bottomContainer.parentElement!;
-    assert.equal(composerParent.classList.contains("uic-chatgpt-composer-frame"), true);
+    assert.equal(harness.layout.getStatus(), "unavailable");
+    assertNoTraces(harness);
 
-    parts.turns.append(createTurn("user", 1, h("div")).turn);
+    // 最初の送信で、Reactがmainの中身を会話画面へ描き替える。
+    const conversation = createConversationDocument(createTurn("user", 1, h("div")).turn);
+    newChat.main.replaceChildren(...conversation.main.children);
     harness.mutations.notify();
     harness.frames.runFrame();
 
-    assert.equal(composerParent.classList.contains("uic-chatgpt-composer-frame"), false);
-    assert.equal(parts.bottomContainer.getAttribute("class"), "sticky bottom-0 uic-chatgpt-composer-frame");
+    assert.equal(harness.layout.getStatus(), "applied");
+    assert.equal(conversation.column.classList.contains("uic-chatgpt-thread"), true);
+    assert.equal(conversation.composerFrame.classList.contains("uic-chatgpt-composer-frame"), true);
   });
 
   test("enable on a page without a conversation leaves the DOM untouched until one appears", () => {

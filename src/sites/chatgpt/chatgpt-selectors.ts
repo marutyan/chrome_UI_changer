@@ -1,30 +1,28 @@
 namespace UiChanger.ChatGpt {
   // ChatGPTの画面を読み取るselector。ChatGPTのDOMに依存する文字列をここへ集め、画面更新時の保守箇所を1つにする。
-  // 意味を持つ属性、意味要素、安定したclassの順に優先する。方針はdocs/sites/chatgpt.mdに書く。
+  // 2026年9月の実DOMで確認した構造に合わせる。意味を持つ属性、意味要素、安定したclassの順に優先する。方針はdocs/sites/chatgpt.mdに書く。
   export const CHATGPT_SELECTORS = {
     // 会話画面の主領域。
     main: "main",
-    // assistantまたはuserの発言。
-    message: '[data-message-author-role="assistant"], [data-message-author-role="user"]',
-    // 発言を包む1ターン分の外枠。
-    turn: '[data-testid^="conversation-turn-"], article',
-    // 入力欄のform。
-    composerForm: 'form[data-type="unified-composer"]',
-    // composerFormが見つからないときに、formを祖先から探すための入力要素。
-    composerInput: '#prompt-textarea, [contenteditable="true"]',
-    // assistant本文の入れ物として明示的に分かる要素。
-    contentRoot: "[data-message-content], .markdown",
-    // 本文の入れ物を推定するときに、直下にあれば本文らしいと判断する要素。
-    semanticBlock: "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, figure, details, hr",
+    // 会話の1ターン。会話画面かどうかの判定に使う。
+    turn: "[data-turn-key]",
+    // 会話画面の入力欄。新規チャットの入力欄はdata-composer-placement="home"になり、対象にしない。
+    threadComposer: 'form[data-chatgpt-composer][data-composer-placement="thread"]',
+    // ターンを並べる会話列。ChatGPTはこの要素で--thread-content-max-widthを宣言し、列の幅を決める。
+    threadColumn: "[data-thread-user-message-navigation-content]",
+    // 入力欄を含む下部の外枠。会話列と同じく--thread-content-max-widthを宣言し、入力欄の幅を決める。
+    composerFrame: '[data-pip-obstacle="thread-footer"]',
+    // assistant本文の入れ物。直下の子が段落、見出し、コード、表、数式などのブロックになる。
+    contentRoot: '[data-markdown-text-style="assistant-message"]',
     // 要素自身がこれに当たれば横長ブロックとする。
+    // [data-markdown-copy][data-theme]はコードブロック、[data-math-display="true"]はブロック数式、
+    // [data-wide-block]と[data-wide-markdown-block]はChatGPT自身が横長として扱う表や画像の印。
     wideSelf:
-      'pre, table, figure, img, svg, canvas, [role="table"], .katex-display, [data-testid*="research" i], [data-testid*="tool" i]',
-    // 子孫にこれを含めば横長ブロックとする。
-    wideDescendant: 'pre, table, figure, [role="table"], .katex-display',
+      'pre, table, figure, img, svg, canvas, video, [role="table"], [data-wide-block], [data-wide-markdown-block], [data-markdown-copy][data-theme], [data-math-display="true"], .katex-display, [data-testid*="research" i], [data-testid*="tool" i]',
+    // 子孫にこれを含めば横長ブロックとする。インラインのコードは<code>ではなくspanのため、コードブロックは外枠の属性で判定する。
+    wideDescendant:
+      'pre, table, figure, [role="table"], [data-wide-block], [data-wide-markdown-block], [data-markdown-copy][data-theme], [data-math-display="true"], .katex-display',
     // 直下の子がこれに当たれば横長ブロックとする。段落内のアイコン（button内のsvgなど）で全幅化しないよう、直下に限る。
-    wideDirectChild: 'img, svg, canvas, [data-testid*="research" i], [data-testid*="tool" i]',
+    wideDirectChild: 'img, svg, canvas, video, [data-testid*="research" i], [data-testid*="tool" i]',
   } as const;
-
-  // 発言者を表す属性。値は"assistant"または"user"。
-  export const MESSAGE_ROLE_ATTRIBUTE = "data-message-author-role";
 }

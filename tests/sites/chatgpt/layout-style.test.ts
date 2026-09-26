@@ -39,7 +39,6 @@ namespace ChatGptLayoutStyleTests {
     new LayoutStyleWriter(asElement(html)).apply(WIDE_METRICS);
 
     assert.equal(html.getAttribute("data-uic-chatgpt-layout"), "wide");
-    assert.equal(html.style.getPropertyValue("--uic-chatgpt-gutter"), "33.5px");
     assert.equal(html.style.getPropertyValue("--uic-chatgpt-text-width"), "1200px");
     assert.equal(html.style.getPropertyValue("--uic-chatgpt-canvas-width"), "1273px");
   });

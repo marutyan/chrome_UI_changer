@@ -20,7 +20,6 @@ namespace UiChanger.ChatGpt {
     apply(metrics: LayoutMetrics): void {
       const mode: LayoutMode = metrics.compact ? "compact" : "wide";
       const values: ReadonlyArray<readonly [string, string]> = [
-        [LAYOUT_CSS_VARIABLES.gutter, `${metrics.gutterPx}px`],
         [LAYOUT_CSS_VARIABLES.textWidth, `${metrics.textWidthPx}px`],
         [LAYOUT_CSS_VARIABLES.canvasWidth, `${metrics.canvasWidthPx}px`],
       ];
