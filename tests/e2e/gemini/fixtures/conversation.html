@@ -1,0 +1,474 @@
+<!doctype html>
+<!--
+  Geminiの会話画面を模したfixture。要素名とclass名は実際のGeminiで使われているもの（model-response、user-query、
+  .conversation-container、.bottom-container、.input-area-container、rich-textarea、code-block、table-block、.markdown など）に合わせ、
+  既定のCSSはGeminiの標準表示（会話の列が約760pxで中央寄せ、サイドバーはmain要素の内側）に近づけている。
+  本文は個人情報を含まない架空の内容。
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gemini fixture conversation</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font: 16px/1.6 sans-serif;
+      }
+      chat-app,
+      bard-sidenav-container,
+      bard-sidenav,
+      side-navigation-v2,
+      bard-sidenav-content,
+      chat-window,
+      infinite-scroller,
+      user-query,
+      user-query-content,
+      model-response,
+      response-container,
+      message-content,
+      model-thoughts,
+      code-block,
+      response-element,
+      table-block,
+      input-container,
+      input-area-v2,
+      rich-textarea {
+        display: block;
+      }
+      main {
+        display: block;
+        height: 100vh;
+      }
+      bard-sidenav-container {
+        display: flex;
+        height: 100%;
+      }
+      bard-sidenav {
+        flex: none;
+        width: 72px;
+        overflow: hidden;
+        background: #f0f4f9;
+      }
+      bard-sidenav.expanded {
+        width: 308px;
+      }
+      bard-sidenav-content {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .content-wrapper,
+      .content-container {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      chat-window {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .chat-history-scroll-container {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .conversation-container {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px 0;
+      }
+      .user-query-container {
+        display: flex;
+        justify-content: flex-end;
+        max-width: 712px;
+        margin: 0 auto;
+      }
+      .user-query-bubble-with-background {
+        display: block;
+        max-width: 452px;
+        padding: 12px 20px;
+        border-radius: 24px;
+        background: #e9eef6;
+      }
+      .query-text-line {
+        margin: 0;
+      }
+      .response-container-content {
+        display: flex;
+      }
+      .avatar-gutter {
+        flex: none;
+        width: 52px;
+      }
+      .response-content {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .markdown > * {
+        margin: 0 0 12px;
+      }
+      pre {
+        overflow-x: auto;
+        margin: 0;
+        padding: 16px;
+        background: #f6f8fa;
+      }
+      .code-block-decoration {
+        padding: 8px 16px;
+        background: #e3e7ec;
+      }
+      .horizontal-scroll-wrapper,
+      .table-block {
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+      th,
+      td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #ccc;
+        white-space: nowrap;
+      }
+      .katex-display {
+        display: block;
+        text-align: center;
+      }
+      .bottom-container {
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+        padding-bottom: 12px;
+      }
+      .input-area {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        padding: 0 16px;
+        border: 1px solid #c4c7c5;
+        border-radius: 32px;
+      }
+      rich-textarea {
+        flex: 1;
+      }
+      .ql-editor {
+        min-height: 24px;
+        outline: none;
+      }
+      .disclaimer {
+        margin: 8px 0 0;
+        text-align: center;
+        font-size: 12px;
+      }
+      .zero-state {
+        padding: 120px 0 24px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <chat-app id="app-root">
+      <main class="chat-app">
+        <bard-sidenav-container>
+          <bard-sidenav id="fixture-sidenav">
+            <side-navigation-v2>
+              <nav aria-label="Side Navigation">
+                <button type="button" id="fixture-sidebar-toggle" aria-label="Open sidebar">menu</button>
+                <a href="/app">New chat</a>
+                <form class="search-conversations"><input type="search" aria-label="Search" /></form>
+              </nav>
+            </side-navigation-v2>
+          </bard-sidenav>
+          <bard-sidenav-content>
+            <div class="content-wrapper">
+              <div class="content-container" id="fixture-content">
+                <chat-window>
+                  <div class="chat-history-scroll-container">
+                    <infinite-scroller class="chat-history">
+                      <div class="conversation-container" id="turn-1">
+                        <user-query>
+                          <user-query-content class="user-query-container">
+                            <div class="user-query-container right-align-content">
+                              <div class="query-content">
+                                <span class="user-query-bubble-with-background">
+                                  <div class="query-text"><p class="query-text-line">Explain how a hash map works.</p></div>
+                                </span>
+                              </div>
+                            </div>
+                          </user-query-content>
+                        </user-query>
+                        <model-response>
+                          <div>
+                            <response-container>
+                              <div class="response-container">
+                                <div class="presented-response-container">
+                                  <div class="response-container-content">
+                                    <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
+                                    <div class="response-content">
+                                      <message-content class="model-response-text">
+                                        <div class="markdown markdown-main-panel" id="answer-1">
+                                          <h2>Overview</h2>
+                                          <p id="first-paragraph">
+                                            A hash map stores key and value pairs in an array of buckets. A hash function turns each key
+                                            into a number, and that number selects the bucket. Lookups, insertions, and deletions take
+                                            constant time on average because only one bucket has to be inspected. When two keys land in
+                                            the same bucket, the map resolves the collision by chaining entries or by probing for the next
+                                            free slot. The map grows its bucket array when the load factor passes a threshold.
+                                          </p>
+                                          <ul>
+                                            <li>Buckets hold the stored entries.</li>
+                                            <li>The hash function spreads keys evenly across buckets.</li>
+                                            <li>Resizing keeps the average chain short.</li>
+                                          </ul>
+                                          <ol>
+                                            <li>Compute the hash of the key.</li>
+                                            <li>Pick the bucket with the hash modulo the bucket count.</li>
+                                            <li>Search the bucket for the key.</li>
+                                          </ol>
+                                          <code-block id="code-1">
+                                            <div class="code-block ng-tns-c1">
+                                              <div class="code-block-decoration header-formatted">Python</div>
+                                              <div class="formatted-code-block-internal-container">
+                                                <div class="animated-opacity"><pre><code class="code-container">def bucket_index(key, bucket_count):  # a deliberately long line so that the code block needs horizontal scrolling inside the block even on a very wide window
+    return hash(key) % bucket_count  # the remainder picks one of the buckets; keep this comment long enough to exceed the width of the conversation canvas
+</code></pre></div>
+                                              </div>
+                                            </div>
+                                          </code-block>
+                                          <div class="horizontal-scroll-wrapper" id="table-1">
+                                            <div class="table-block-component">
+                                              <response-element>
+                                                <table-block>
+                                                  <div class="table-block new-table-style">
+                                                    <table>
+                                                      <thead>
+                                                        <tr>
+                                                          <th>Operation</th><th>Average</th><th>Worst</th><th>Memory</th><th>Ordered</th>
+                                                          <th>Resizing</th><th>Collisions</th><th>Iteration</th><th>Keys</th><th>Values</th>
+                                                          <th>Thread safety</th><th>Typical use</th>
+                                                        </tr>
+                                                      </thead>
+                                                      <tbody>
+                                                        <tr>
+                                                          <td>Insert</td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>No</td>
+                                                          <td>Amortized</td><td>Chaining</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                          <td>Not by default</td><td>Caches and indexes</td>
+                                                        </tr>
+                                                        <tr>
+                                                          <td>Lookup</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
+                                                          <td>None</td><td>Probing</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                          <td>Read only safe</td><td>Symbol tables</td>
+                                                        </tr>
+                                                        <tr>
+                                                          <td>Delete</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
+                                                          <td>Optional</td><td>Tombstones</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                          <td>Needs locking</td><td>Deduplication of very long record identifiers</td>
+                                                        </tr>
+                                                      </tbody>
+                                                    </table>
+                                                  </div>
+                                                </table-block>
+                                              </response-element>
+                                            </div>
+                                          </div>
+                                          <figure id="figure-1">
+                                            <img
+                                              alt="Bucket diagram"
+                                              width="900"
+                                              height="300"
+                                              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='300'%3E%3Crect width='900' height='300' fill='%23cde'/%3E%3C/svg%3E"
+                                            />
+                                          </figure>
+                                          <div class="math-block" id="math-1">
+                                            <span class="katex-display"><span class="katex">load factor = entries / buckets</span></span>
+                                          </div>
+                                          <p id="citation-paragraph">
+                                            Citation chips carry a small favicon deep inside the paragraph
+                                            <source-footnote><sup class="citation"><span class="source-chip"><img alt="" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E" /></span></sup></source-footnote>
+                                            and the paragraph keeps the text width.
+                                          </p>
+                                        </div>
+                                      </message-content>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </response-container>
+                          </div>
+                        </model-response>
+                      </div>
+                      <div class="conversation-container" id="turn-2">
+                        <user-query>
+                          <user-query-content class="user-query-container">
+                            <div class="user-query-container right-align-content">
+                              <div class="query-content">
+                                <span class="user-query-bubble-with-background" id="user-bubble-2">
+                                  <div class="query-text"><p class="query-text-line">What is a good load factor?</p></div>
+                                </span>
+                              </div>
+                            </div>
+                          </user-query-content>
+                        </user-query>
+                        <model-response>
+                          <div>
+                            <response-container>
+                              <div class="response-container">
+                                <div class="presented-response-container">
+                                  <div class="response-container-content">
+                                    <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
+                                    <div class="response-content">
+                                      <model-thoughts>
+                                        <div class="thoughts-content" hidden>
+                                          <message-content>
+                                            <div class="markdown markdown-main-panel" id="thoughts-2"><p>Thinking about load factors.</p></div>
+                                          </message-content>
+                                        </div>
+                                      </model-thoughts>
+                                      <message-content class="model-response-text">
+                                        <div class="markdown markdown-main-panel" id="answer-2">
+                                          <p id="last-paragraph">
+                                            Many libraries resize when the table is about three quarters full. A lower load factor keeps
+                                            chains short at the cost of memory, and a higher one saves memory but slows lookups.
+                                          </p>
+                                        </div>
+                                      </message-content>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </response-container>
+                          </div>
+                        </model-response>
+                      </div>
+                    </infinite-scroller>
+                  </div>
+                  <div class="bottom-container">
+                    <input-container>
+                      <div class="input-area-container">
+                        <input-area-v2>
+                          <div class="input-area">
+                            <rich-textarea>
+                              <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Enter a prompt for Gemini"></div>
+                            </rich-textarea>
+                            <button type="button" aria-label="Send">Send</button>
+                          </div>
+                        </input-area-v2>
+                      </div>
+                    </input-container>
+                    <p class="disclaimer">Gemini is AI and can make mistakes.</p>
+                  </div>
+                </chat-window>
+              </div>
+            </div>
+          </bard-sidenav-content>
+        </bard-sidenav-container>
+      </main>
+    </chat-app>
+
+    <!-- SPA遷移でcontent-containerの中身を差し替えるための画面。 -->
+    <template id="tpl-new-chat">
+      <chat-window>
+        <div class="chat-history-scroll-container">
+          <div class="zero-state"><h1>Where should we start?</h1></div>
+        </div>
+        <div class="bottom-container">
+          <input-container>
+            <div class="input-area-container">
+              <input-area-v2>
+                <div class="input-area">
+                  <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
+                </div>
+              </input-area-v2>
+            </div>
+          </input-container>
+        </div>
+      </chat-window>
+    </template>
+
+    <template id="tpl-conversation-b">
+      <chat-window>
+        <div class="chat-history-scroll-container">
+          <infinite-scroller class="chat-history">
+            <div class="conversation-container" id="turn-b1">
+              <user-query>
+                <user-query-content class="user-query-container">
+                  <div class="user-query-container right-align-content">
+                    <div class="query-content">
+                      <span class="user-query-bubble-with-background"><div class="query-text"><p class="query-text-line">Show a sorting example.</p></div></span>
+                    </div>
+                  </div>
+                </user-query-content>
+              </user-query>
+              <model-response>
+                <div>
+                  <response-container>
+                    <div class="response-container">
+                      <div class="response-container-content">
+                        <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
+                        <div class="response-content">
+                          <message-content class="model-response-text">
+                            <div class="markdown markdown-main-panel" id="answer-b1">
+                              <p id="paragraph-b1">Insertion sort builds the sorted list one element at a time.</p>
+                              <code-block id="code-b1"><div class="code-block"><pre><code>for i in range(1, len(items)): ...</code></pre></div></code-block>
+                            </div>
+                          </message-content>
+                        </div>
+                      </div>
+                    </div>
+                  </response-container>
+                </div>
+              </model-response>
+            </div>
+          </infinite-scroller>
+        </div>
+        <div class="bottom-container">
+          <input-container>
+            <div class="input-area-container">
+              <input-area-v2>
+                <div class="input-area">
+                  <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
+                </div>
+              </input-area-v2>
+            </div>
+          </input-container>
+        </div>
+      </chat-window>
+    </template>
+
+    <template id="tpl-gems">
+      <div class="gems-manager">
+        <h1>Gems</h1>
+        <form class="gem-editor">
+          <label>Name <input type="text" /></label>
+          <label>Instructions <textarea rows="6"></textarea></label>
+          <button type="submit">Save</button>
+        </form>
+      </div>
+    </template>
+
+    <script>
+      // サイドバーの開閉。Geminiと同じく、開くと会話の列が狭くなる。
+      document.getElementById("fixture-sidebar-toggle").addEventListener("click", () => {
+        document.getElementById("fixture-sidenav").classList.toggle("expanded");
+      });
+
+      // SPA遷移の模擬。URLをpushStateで変え、content-containerの中身をtemplateで差し替える。
+      window.fixtureNavigate = (templateId, path) => {
+        history.pushState({}, "", path);
+        const template = document.getElementById(templateId);
+        document.getElementById("fixture-content").replaceChildren(template.content.cloneNode(true));
+      };
+    </script>
+  </body>
+</html>

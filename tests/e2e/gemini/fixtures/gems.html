@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- GeminiのGem管理画面を模したfixture。Gemの一覧と作成用のformがあり、会話と入力欄はない。 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gemini fixture gems</title>
+    <style>
+      body { margin: 0; font: 16px/1.6 sans-serif; }
+      main { display: flex; min-height: 100vh; }
+      nav { width: 72px; flex: none; }
+      .gems-manager { flex: 1; max-width: 960px; margin: 0 auto; }
+      .gem-card { display: inline-block; width: 280px; margin: 8px; padding: 16px; border: 1px solid #ccc; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Side Navigation"><a href="/app">New chat</a></nav>
+      <div class="gems-manager">
+        <h1>Gems</h1>
+        <div class="gem-card"><h2>Writing helper</h2><p>Helps draft short texts.</p></div>
+        <div class="gem-card"><h2>Code reviewer</h2><p>Reviews code snippets.</p></div>
+        <form class="gem-editor">
+          <label>Name <input type="text" /></label>
+          <label>Instructions <textarea rows="6"></textarea></label>
+          <button type="submit">Save</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>
