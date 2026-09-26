@@ -15,6 +15,15 @@
     "src/core/status-responder.ts",
     "src/core/dom-watchers.ts",
     "src/core/content-bootstrap.ts",
+    "src/sites/gemini/layout-markers.ts",
+    "src/sites/gemini/gemini-selectors.ts",
+    "src/sites/gemini/layout-metrics.ts",
+    "src/sites/gemini/content-classifier.ts",
+    "src/sites/gemini/conversation-locator.ts",
+    "src/sites/gemini/layout-plan.ts",
+    "src/sites/gemini/dom-tagger.ts",
+    "src/sites/gemini/layout-style-writer.ts",
+    "src/sites/gemini/layout-geometry.ts",
     "src/sites/gemini/gemini-layout.ts",
     "src/sites/gemini/index.ts"
   ]
