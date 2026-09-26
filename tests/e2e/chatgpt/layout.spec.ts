@@ -17,7 +17,7 @@ import {
 import type { Page } from "@playwright/test";
 
 // 会話列の内側と同じ左端と幅で表示されるべき要素。assistant本文の段落、見出し、箇条書き、引用、
-// コード、画像、ブロック数式と、本文の外にある思考時間の表示と操作ボタン、入力欄。
+// コード、列の多い表、列の少ない短い表とその中身、画像、ブロック数式と、本文の外にある思考時間の表示と操作ボタン、入力欄。
 const COLUMN_ITEMS = [
   "#long-paragraph",
   "#heading",
@@ -28,6 +28,8 @@ const COLUMN_ITEMS = [
   "#turn-actions-1",
   "#code-block",
   "#table-container",
+  "#short-table",
+  "#short-table-content",
   "#image-paragraph",
   "#display-math",
   "form[data-chatgpt-composer]",
@@ -98,7 +100,9 @@ test("narrow windows fall back to the standard layout and switch back without os
   // main 959px: compactとしてChatGPT標準の表示に戻す。48rem（768px）の列がmainの中央に来る。
   await expectLayoutMode(page, "compact");
   const standard = { left: 260 + (959 - 768) / 2, width: 768 };
-  for (const selector of COLUMN_ITEMS.filter((selector) => selector !== "#table-container")) {
+  // ChatGPT標準の表は内容の幅になるため、表は別に確かめる。
+  const tables = ["#table-container", "#short-table", "#short-table-content"];
+  for (const selector of COLUMN_ITEMS.filter((selector) => !tables.includes(selector))) {
     expectBox(await measure(page, selector), standard, `compact ${selector}`);
   }
   // ChatGPT標準の表は列の右へはみ出してよい。上限は 50cqi + 50% − 40px = 479.5 + 384 − 40 = 823.5px。

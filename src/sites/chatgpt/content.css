@@ -16,3 +16,16 @@ html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-thread, .uic-chatgpt-co
    */
   --wide-block-panel-max-width-override: 100% !important;
 }
+
+/*
+ * 表の外枠を列の幅いっぱいにする。ChatGPTは横長として扱う表（[data-wide-block]）の枠を内容の幅にするため、
+ * 短い表が本文より狭くなる。表の中身もChatGPTが横長でない表に使う規則と同じく、枠の幅まで引き伸ばす。
+ * 表が列より広い場合は、ChatGPTの内側のスクロール領域の中で横にスクロールする。
+ */
+html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-table-frame) {
+  width: 100% !important;
+}
+
+html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-table-frame :has(> table), .uic-chatgpt-table-frame table) {
+  min-width: 100% !important;
+}
