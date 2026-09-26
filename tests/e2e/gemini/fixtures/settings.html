@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Geminiの設定画面を模したfixture。main、サイドバー、form、textarea、切り替えスイッチはあるが、会話と入力欄はない。 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gemini fixture settings</title>
+    <style>
+      body { margin: 0; font: 16px/1.6 sans-serif; }
+      main { display: flex; min-height: 100vh; }
+      nav { width: 72px; flex: none; }
+      .settings { flex: 1; max-width: 760px; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Side Navigation"><a href="/app">New chat</a></nav>
+      <div class="settings">
+        <h1>Settings</h1>
+        <form class="settings-form">
+          <label><input type="checkbox" role="switch" /> Dark theme</label>
+          <label>Saved info <textarea rows="4"></textarea></label>
+          <div class="editor" contenteditable="true" role="textbox" aria-label="Custom instructions"></div>
+          <button type="submit">Save</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

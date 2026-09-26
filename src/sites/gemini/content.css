@@ -1,5 +1,164 @@
 /*
- * 仮実装: Gemini用のCSS。移植担当が移行元のcontent.cssを基に置き換える。
- * このファイルはmanifestにより対象ページへ常に注入されるため、
- * すべての規則をレイアウト実装がhtml要素へ付ける属性の下に置き、OFFのときに何も効かないようにする。
+ * Gemini用のCSS。manifestにより対象ページへ常に注入されるため、
+ * すべての規則をhtml要素の data-uic-gemini-enabled="true" と data-uic-gemini-layout="wide" の下に置き、
+ * OFFのときと画面が狭いとき（compact）には何も効かないようにする。
+ *
+ * 要素の選択には拡張が付ける data-uic-gemini の役割だけを使い、Geminiのclass名は参照しない。
+ * 役割名とCSS変数名の正は src/sites/gemini/layout-markers.ts にある。
+ * 1つの要素が複数の役割を持つことがあるため、規則の順序に意味がある（後の規則が優先される）。
+ * :where() で詳細度を0にし、Gemini側の規則には !important で勝つ。
  */
+
+/* ターンの親からchat-windowの手前までの祖先。会話キャンバスを狭めないよう全幅にする。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="conversation-path"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="turn"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="width-path"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="assistant-message"], [data-uic-gemini~="content-root"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: var(--uic-gemini-canvas-width) !important;
+  margin-inline: 0 auto !important;
+}
+
+/* 会話キャンバス。メッセージ自身が枠を兼ねる場合もあるため、メッセージの規則より後に置く。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="turn-frame"]) {
+  box-sizing: border-box !important;
+  width: min(calc(100% - 2 * var(--uic-gemini-gutter)), var(--uic-gemini-canvas-width)) !important;
+  max-width: var(--uic-gemini-canvas-width) !important;
+  margin-inline: auto !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="text-block"]) {
+  box-sizing: border-box !important;
+  width: min(100%, var(--uic-gemini-text-width)) !important;
+  max-width: var(--uic-gemini-text-width) !important;
+  margin-inline: 0 auto !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="wide-block"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: var(--uic-gemini-canvas-width) !important;
+  margin-inline: 0 !important;
+  overflow-x: auto;
+}
+
+/* wide block内のコード・表・数式。wide blockの幅へ合わせ、はみ出す分は内部でスクロールさせる。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="wide-inner"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="wide-table"]) {
+  display: table !important;
+  table-layout: auto !important;
+}
+
+/* 表の横スクロールの枠。Geminiが付ける最大幅を外す。wide-innerより後に置く。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="wide-scroller"]) {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="wide-media"]) {
+  max-width: 100%;
+  height: auto;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="user-turn"]) {
+  display: flex !important;
+  justify-content: flex-end !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="user-message"]) {
+  margin-left: auto !important;
+}
+
+/*
+ * Userメッセージから吹き出しまでの間の要素を右へ寄せる。幅は変えず、Geminiの標準の吹き出し幅を保つ。
+ * Geminiはこれらを中央寄せにしているため、キャンバスが広がると吹き出しが中央付近に取り残される。
+ */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="user-path"], [data-uic-gemini~="user-bubble"]) {
+  margin-inline-start: auto !important;
+  margin-inline-end: 0 !important;
+}
+
+/* 入力欄。本文の位置を測れないとき（新規チャットなど）は、移行元と同じく本文幅で中央に置く。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="composer-frame"]) {
+  box-sizing: border-box !important;
+  width: min(calc(100% - 2 * var(--uic-gemini-gutter)), var(--uic-gemini-text-width)) !important;
+  max-width: var(--uic-gemini-text-width) !important;
+  margin-inline: auto !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="composer-path"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="composer"]) {
+  box-sizing: border-box !important;
+  width: min(calc(100% - 2 * var(--uic-gemini-gutter)), var(--uic-gemini-text-width)) !important;
+  max-width: var(--uic-gemini-text-width) !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin-inline: auto !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="composer-inner"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* 本文の位置を測れたときは、入力欄の左端と幅を本文ブロックへ揃える。枠は全幅にし、位置は入力欄の左余白で決める。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"][data-uic-gemini-composer="aligned"]
+  :where([data-uic-gemini~="composer-frame"]) {
+  width: 100% !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+}
+
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"][data-uic-gemini-composer="aligned"]
+  :where([data-uic-gemini~="composer"]) {
+  width: var(--uic-gemini-composer-width) !important;
+  max-width: none !important;
+  margin-left: var(--uic-gemini-composer-inset) !important;
+  margin-right: auto !important;
+}
