@@ -10,7 +10,7 @@ namespace UiChanger.ChatGpt {
     return null;
   }
 
-  // main内の会話列をすべて返す。会話列の幅を会話キャンバス幅にし、その中のassistant本文を分類するために使う。
+  // main内の会話列をすべて返す。会話列の幅を会話キャンバス幅にするために使う。
   export function findThreadColumns(main: Element): Element[] {
     return Array.from(main.querySelectorAll(CHATGPT_SELECTORS.threadColumn));
   }

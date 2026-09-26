@@ -9,18 +9,11 @@ namespace ChatGptTagPlanTests {
     return [...(plan.get(asElement(element)) ?? [])].sort();
   }
 
-  // 実画面と同じ入れ子のコードブロックを作る。
-  function codeBlock(): ChatGptTestDom.FakeElement {
-    return h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("div", { class: "overflow-auto" }, h("code"))));
-  }
-
-  test("plans the column, the composer frame and only the wide blocks of assistant answers", () => {
-    const paragraph = h("p", {}, h("span", { "data-markdown-copy": "", class: "inline-markdown" }));
-    const heading = h("h2");
-    const code = codeBlock();
-    const table = h("div", { "data-markdown-table": "true", "data-wide-block": "" }, h("div", {}, h("table")));
-    const math = h("span", { "data-math-display": "true" }, h("span", { class: "katex-display" }));
-    const assistant = createTurn("assistant", 2, paragraph, heading, code, table, math);
+  test("plans only the conversation column and the composer frame", () => {
+    const paragraph = h("p");
+    const code = h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("code")));
+    const table = h("div", { "data-markdown-table": "true", "data-wide-block": "" }, h("table"));
+    const assistant = createTurn("assistant", 2, paragraph, code, table);
     const user = createTurn("user", 1, h("div", { dir: "auto" }));
     const parts = createConversationDocument(user.turn, assistant.turn);
 
@@ -28,32 +21,18 @@ namespace ChatGptTagPlanTests {
 
     assert.deepEqual(classesOf(plan, parts.column), ["uic-chatgpt-thread"]);
     assert.deepEqual(classesOf(plan, parts.composerFrame), ["uic-chatgpt-composer-frame"]);
-    for (const wide of [code, table, math]) {
-      assert.deepEqual(classesOf(plan, wide), ["uic-chatgpt-wide-block"]);
-    }
-    // 計画に入るのは会話列、外枠、横長ブロック3つだけ。段落、見出し、ターン、吹き出し、入力欄には印を付けない。
-    assert.equal(plan.size, 5);
-    for (const untouched of [paragraph, heading, assistant.turn, assistant.content, user.turn, user.content, parts.composer, parts.main]) {
+    // 本文のブロック、ターン、吹き出し、入力欄には印を付けない。
+    assert.equal(plan.size, 2);
+    for (const untouched of [paragraph, code, table, assistant.turn, assistant.content, user.turn, user.content, parts.composer, parts.main]) {
       assert.deepEqual(classesOf(plan, untouched), []);
     }
   });
 
   test("planning reads the DOM without changing it", () => {
-    const parts = createConversationDocument(createTurn("assistant", 1, h("p"), codeBlock()).turn);
+    const parts = createConversationDocument(createTurn("assistant", 1, h("p")).turn);
     const before = serialize(parts.html);
     planLayoutTags(asElement(parts.main));
     assert.equal(serialize(parts.html), before);
-  });
-
-  test("assistant answers outside the conversation column are not classified", () => {
-    // 会話列の外（mainの中の別パネルなど）にある本文の入れ物は、会話キャンバスへ広げない。
-    const outsideCode = codeBlock();
-    const parts = createConversationDocument(createTurn("assistant", 1, h("p")).turn);
-    parts.main.append(h("aside", {}, h("div", { "data-markdown-text-style": "assistant-message" }, outsideCode)));
-
-    const plan = planLayoutTags(asElement(parts.main));
-
-    assert.deepEqual(classesOf(plan, outsideCode), []);
   });
 
   test("a conversation that is still loading plans the column and the composer frame", () => {

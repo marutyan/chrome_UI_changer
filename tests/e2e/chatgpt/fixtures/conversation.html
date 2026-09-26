@@ -100,9 +100,17 @@
       .bubble { --user-chat-width: 70%; --thread-content-margin: 16px; padding: 10px var(--thread-content-margin); background: #303030; }
       [class~="max-w-(--user-chat-width)"] { max-width: var(--user-chat-width); }
 
-      /* 表。ChatGPTは横長の表を内容の幅にし、会話列の右へはみ出してよい上限を与える。表の中だけ横にスクロールする。 */
+      /*
+       * 表。ChatGPTは横長の表を内容の幅にし、会話列の右へはみ出してよい上限を与える。表の中だけ横にスクロールする。
+       * はみ出しの上限は --wide-block-panel-max-width から計算し、標準では無限大（はみ出しを会話の領域で止める）になる。
+       */
+      :root { --wide-block-panel-max-width-override: calc(infinity * 1px); }
       .table-container { width: 100%; position: relative; }
-      .table-container[data-wide-block] { width: fit-content; max-width: max(100%, calc(50cqi + 50% - var(--padding-toolbar) - 24px)); }
+      .table-container[data-wide-block] {
+        --wide-block-panel-max-width: var(--wide-block-panel-max-width-override, calc(100cqi - var(--thread-content-max-width) + 72px));
+        width: fit-content;
+        max-width: max(100%, min(calc(50cqi + 50% - var(--padding-toolbar) - 24px), calc((100% + var(--wide-block-panel-max-width)) / 2)));
+      }
       .table-scroller { overflow-x: auto; }
       .table-wrapper { width: fit-content; }
       table { border-collapse: collapse; }
@@ -165,11 +173,11 @@
                                           <div class="activity-header" id="activity-header">思考時間: 12 秒</div>
                                           <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m-assistant-1">
                                             <div dir="auto" data-markdown-text-style="assistant-message" id="answer-long">
-                                              <p data-markdown-han-text="true" dir="auto" id="long-paragraph">横長のディスプレイでは、ChatGPTの標準の本文幅だと左右に大きな余白が残ります。この段落は本文幅の確認に使う長い文章で、画面の幅に応じて一行の長さが変わることを確かめるために、十分な長さの文章を続けて書いています。横長レイアウトを有効にすると、段落、見出し、箇条書きは本文幅まで広がり、コードや表などの横長の要素は会話キャンバスの幅まで広がります。本文幅は画面が広いほど大きくなりますが、読みやすさを保つために上限を設けています。</p>
+                                              <p data-markdown-han-text="true" dir="auto" id="long-paragraph">横長のディスプレイでは、ChatGPTの標準の幅だと左右に大きな余白が残ります。この段落は幅の確認に使う長い文章で、画面の幅に応じて一行の長さが変わることを確かめるために、十分な長さの文章を続けて書いています。横長レイアウトを有効にすると、段落、見出し、箇条書き、コード、表、数式、画像、入力欄がすべて同じ会話キャンバスの幅にそろいます。会話キャンバスは画面が広いほど大きくなりますが、1680pxを上限にしています。</p>
                                               <h2 dir="auto" id="heading">見出しと箇条書き</h2>
                                               <ul dir="auto" id="bullet-list">
-                                                <li>段落、見出し、箇条書きは本文幅で表示する</li>
-                                                <li>コード、表、画像、数式は会話キャンバス幅で表示する</li>
+                                                <li>段落、見出し、箇条書きは会話キャンバス幅で表示する</li>
+                                                <li>コード、表、画像、数式も同じ幅で表示する</li>
                                                 <li>入力欄は本文と同じ左端と幅にそろえる</li>
                                               </ul>
                                               <ol dir="auto">
@@ -320,7 +328,7 @@
                   <h4 class="sr-only" data-conversation-role="assistant" tabindex="-1">ChatGPT:</h4>
                   <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m2-assistant-1">
                     <div dir="auto" data-markdown-text-style="assistant-message" id="second-answer">
-                      <p data-markdown-han-text="true" dir="auto" id="second-paragraph">別の会話の本文です。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。</p>
+                      <p data-markdown-han-text="true" dir="auto" id="second-paragraph">別の会話の本文です。遷移後の会話にも同じ幅が適用されることを確かめます。遷移後の会話にも同じ幅が適用されることを確かめます。遷移後の会話にも同じ幅が適用されることを確かめます。遷移後の会話にも同じ幅が適用されることを確かめます。</p>
                       <div><div class="code-surface relative w-full min-w-0 overflow-clip" data-markdown-copy="code" data-theme="dark" id="second-code"><div class="overflow-auto" dir="ltr"><code class="whitespace-pre! block">print("second conversation")</code></div></div></div>
                     </div>
                   </div>

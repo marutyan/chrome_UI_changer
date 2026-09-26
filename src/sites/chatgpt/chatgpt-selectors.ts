@@ -12,17 +12,5 @@ namespace UiChanger.ChatGpt {
     threadColumn: "[data-thread-user-message-navigation-content]",
     // 入力欄を含む下部の外枠。会話列と同じく--thread-content-max-widthを宣言し、入力欄の幅を決める。
     composerFrame: '[data-pip-obstacle="thread-footer"]',
-    // assistant本文の入れ物。直下の子が段落、見出し、コード、表、数式などのブロックになる。
-    contentRoot: '[data-markdown-text-style="assistant-message"]',
-    // 要素自身がこれに当たれば横長ブロックとする。
-    // [data-markdown-copy][data-theme]はコードブロック、[data-math-display="true"]はブロック数式、
-    // [data-wide-block]と[data-wide-markdown-block]はChatGPT自身が横長として扱う表や画像の印。
-    wideSelf:
-      'pre, table, figure, img, svg, canvas, video, [role="table"], [data-wide-block], [data-wide-markdown-block], [data-markdown-copy][data-theme], [data-math-display="true"], .katex-display, [data-testid*="research" i], [data-testid*="tool" i]',
-    // 子孫にこれを含めば横長ブロックとする。インラインのコードは<code>ではなくspanのため、コードブロックは外枠の属性で判定する。
-    wideDescendant:
-      'pre, table, figure, [role="table"], [data-wide-block], [data-wide-markdown-block], [data-markdown-copy][data-theme], [data-math-display="true"], .katex-display',
-    // 直下の子がこれに当たれば横長ブロックとする。段落内のアイコン（button内のsvgなど）で全幅化しないよう、直下に限る。
-    wideDirectChild: 'img, svg, canvas, video, [data-testid*="research" i], [data-testid*="tool" i]',
   } as const;
 }

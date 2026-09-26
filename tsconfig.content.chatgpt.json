@@ -20,7 +20,6 @@
     "src/sites/chatgpt/chatgpt-selectors.ts",
     "src/sites/chatgpt/layout-metrics.ts",
     "src/sites/chatgpt/dom-queries.ts",
-    "src/sites/chatgpt/content-classifier.ts",
     "src/sites/chatgpt/tag-plan.ts",
     "src/sites/chatgpt/class-tagger.ts",
     "src/sites/chatgpt/layout-style.ts",

@@ -16,8 +16,9 @@ import {
 } from "./chatgpt-fixture";
 import type { Page } from "@playwright/test";
 
-// 本文の列の幅で表示されるべき要素。assistant本文の段落、見出し、箇条書き、引用と、本文の外にある思考時間の表示と操作ボタン。
-const TEXT_BLOCKS = [
+// 会話列の内側と同じ左端と幅で表示されるべき要素。assistant本文の段落、見出し、箇条書き、引用、
+// コード、画像、ブロック数式と、本文の外にある思考時間の表示と操作ボタン、入力欄。
+const COLUMN_ITEMS = [
   "#long-paragraph",
   "#heading",
   "#bullet-list",
@@ -25,64 +26,59 @@ const TEXT_BLOCKS = [
   "#quote",
   "#activity-header",
   "#turn-actions-1",
+  "#code-block",
+  "#table-container",
+  "#image-paragraph",
+  "#display-math",
+  "form[data-chatgpt-composer]",
 ];
-// 会話キャンバス幅で表示されるべきassistantのブロック。
-const WIDE_BLOCKS = ["#code-block", "#table-container", "#image-paragraph", "#display-math"];
-// 入力欄。
-const COMPOSER = "form[data-chatgpt-composer]";
 // 右寄せで表示されるuserの発言。短い吹き出し、長い吹き出し、添付画像。
 const USER_ITEMS = ["#user-bubble-1", "#long-user-bubble", "#user-attachments"];
 
-// 1つの画面幅での期待値。textとwideは左端と幅、userRightはuserの発言の右端（px）。
+// 1つの画面幅での期待値。columnは会話列の内側の左端と幅、userRightはuserの発言の右端（px）。
 interface ExpectedLayout {
   readonly name: string;
   readonly viewport: number;
   readonly sidebarOpen: boolean;
-  readonly text: { left: number; width: number };
-  readonly wide: { left: number; width: number };
+  readonly column: { left: number; width: number };
   readonly userRight: number;
 }
 
-// 会話の領域の中心は サイドバー幅 + main幅 / 2。本文と横長ブロックはこの中心にそろう。
+// 会話の領域の中心は サイドバー幅 + main幅 / 2。会話列はこの中心に会話キャンバス幅で置かれる。
 const WIDE_LAYOUTS: readonly ExpectedLayout[] = [
-  // main 1340px: 余白33.5px、キャンバス1273px、本文1200px。中心930px。
-  { name: "1600px with sidebar", viewport: 1600, sidebarOpen: true, text: { left: 330, width: 1200 }, wide: { left: 293.5, width: 1273 }, userRight: 1530 },
-  // main 1940px: キャンバス1680px（上限）、本文1400px（上限）。中心1230px。
-  { name: "2200px with sidebar", viewport: 2200, sidebarOpen: true, text: { left: 530, width: 1400 }, wide: { left: 390, width: 1680 }, userRight: 1930 },
-  // main 1600px: 余白40px、キャンバス1520px、本文1280px。中心800px。
-  { name: "1600px without sidebar", viewport: 1600, sidebarOpen: false, text: { left: 160, width: 1280 }, wide: { left: 40, width: 1520 }, userRight: 1440 },
-  // main 960px: compactにならない最小の幅。キャンバス912px、本文も912pxで、本文とキャンバスが同じ幅になる。中心740px。
-  { name: "1220px with sidebar", viewport: 1220, sidebarOpen: true, text: { left: 284, width: 912 }, wide: { left: 284, width: 912 }, userRight: 1196 },
+  // main 1340px: 余白33.5px、キャンバス1273px。中心930px。
+  { name: "1600px with sidebar", viewport: 1600, sidebarOpen: true, column: { left: 293.5, width: 1273 }, userRight: 1566.5 },
+  // main 1940px: キャンバス1680px（上限）。中心1230px。
+  { name: "2200px with sidebar", viewport: 2200, sidebarOpen: true, column: { left: 390, width: 1680 }, userRight: 2070 },
+  // main 1600px: 余白40px、キャンバス1520px。中心800px。
+  { name: "1600px without sidebar", viewport: 1600, sidebarOpen: false, column: { left: 40, width: 1520 }, userRight: 1560 },
+  // main 960px: compactにならない最小の幅。余白24px、キャンバス912px。中心740px。
+  { name: "1220px with sidebar", viewport: 1220, sidebarOpen: true, column: { left: 284, width: 912 }, userRight: 1196 },
 ];
 
-// 本文、横長ブロック、入力欄、userの発言が期待どおりに並んでいるかを確かめる。
+// 本文、コード、表、画像、数式、入力欄が同じ列にそろい、userの発言が列の右端に寄っているかを確かめる。
 async function expectLayout(page: Page, expected: ExpectedLayout): Promise<void> {
-  for (const selector of TEXT_BLOCKS) {
-    expectBox(await measure(page, selector), expected.text, `${expected.name} text ${selector}`);
+  for (const selector of COLUMN_ITEMS) {
+    expectBox(await measure(page, selector), expected.column, `${expected.name} ${selector}`);
   }
-  for (const selector of WIDE_BLOCKS) {
-    expectBox(await measure(page, selector), expected.wide, `${expected.name} wide ${selector}`);
-  }
-  expectBox(await measure(page, COMPOSER), expected.text, `${expected.name} composer`);
   for (const selector of USER_ITEMS) {
     expectBox(await measure(page, selector), { right: expected.userRight }, `${expected.name} user ${selector}`);
   }
-  // userの発言の右端は本文と入力欄の右端とそろう。
-  expect(Math.abs(expected.userRight - (expected.text.left + expected.text.width))).toBeLessThan(0.5);
+  expect(Math.abs(expected.userRight - (expected.column.left + expected.column.width))).toBeLessThan(0.5);
 }
 
 test.beforeEach(async ({ context }) => {
   await serveChatGptFixtures(context);
 });
 
-test("text, wide blocks, composer and user messages line up at each window and sidebar width", async ({ context }) => {
+test("text, code, tables, math, images, composer and user messages share one column at each window and sidebar width", async ({ context }) => {
   const page = await openChatGpt(context, CHATGPT_URLS.conversation);
   await page.bringToFront();
   for (const expected of WIDE_LAYOUTS) {
     await setSidebarOpen(page, expected.sidebarOpen);
     await page.setViewportSize({ width: expected.viewport, height: 900 });
     await expectLayoutMode(page, "wide");
-    await expect.poll(async () => (await measure(page, "#long-paragraph")).width, expected.name).toBeCloseTo(expected.text.width, 0);
+    await expect.poll(async () => (await measure(page, "#long-paragraph")).width, expected.name).toBeCloseTo(expected.column.width, 0);
     await expectLayout(page, expected);
   }
 });
@@ -90,8 +86,8 @@ test("text, wide blocks, composer and user messages line up at each window and s
 test("user bubbles stay right-aligned and keep the standard bubble ratio", async ({ context }) => {
   const page = await openChatGpt(context, CHATGPT_URLS.conversation, 1600);
   await expectLayoutMode(page, "wide");
-  // 吹き出しの上限はChatGPTと同じく会話列の内側（本文幅）の70%（1200px × 0.7）。
-  expectBox(await measure(page, "#long-user-bubble"), { width: 840, right: 1530 }, "long user bubble");
+  // 吹き出しの上限はChatGPTと同じく会話列の内側の70%（1273px × 0.7）。
+  expectBox(await measure(page, "#long-user-bubble"), { width: 891.1, right: 1566.5 }, "long user bubble");
   // userの発言には印を付けない。
   expect(await extensionTraces(page, '[data-chatgpt-search-unit-key="t-2:0:user"]')).toEqual([]);
 });
@@ -102,7 +98,7 @@ test("narrow windows fall back to the standard layout and switch back without os
   // main 959px: compactとしてChatGPT標準の表示に戻す。48rem（768px）の列がmainの中央に来る。
   await expectLayoutMode(page, "compact");
   const standard = { left: 260 + (959 - 768) / 2, width: 768 };
-  for (const selector of [...TEXT_BLOCKS, "#code-block", "#image-paragraph", "#display-math", COMPOSER]) {
+  for (const selector of COLUMN_ITEMS.filter((selector) => selector !== "#table-container")) {
     expectBox(await measure(page, selector), standard, `compact ${selector}`);
   }
   // ChatGPT標準の表は列の右へはみ出してよい。上限は 50cqi + 50% − 40px = 479.5 + 384 − 40 = 823.5px。
@@ -183,15 +179,12 @@ test("blocks streamed into an answer and new turns get the same widths", async (
   await waitForFrames(page);
 
   const expected = WIDE_LAYOUTS[0]!;
-  for (const selector of ["#second-paragraph", "#streamed-paragraph", "#streamed-heading"]) {
-    expectBox(await measure(page, selector), expected.text, `streamed text ${selector}`);
-  }
-  for (const selector of ["#second-code", "#streamed-code"]) {
-    expectBox(await measure(page, selector), expected.wide, `streamed wide ${selector}`);
+  for (const selector of ["#second-paragraph", "#streamed-paragraph", "#streamed-heading", "#second-code", "#streamed-code"]) {
+    expectBox(await measure(page, selector), expected.column, `streamed ${selector}`);
   }
   expect(await pageHorizontalOverflow(page)).toEqual({ document: 0, body: 0, main: 0, scrollRoot: 0 });
 
-  // 追加のたびの再計算では、新しい横長ブロックのclassだけを書き、段落や分類済みの要素のclass属性は書き直さない。
+  // 追加のたびの再計算では、どの要素のclass属性も書き直さない。本文のブロックには印を付けず、会話列の印は付いたまま。
   const rewrittenClasses = await page.evaluate(async () => {
     const targets: string[] = [];
     const observer = new MutationObserver((records) => {
@@ -202,7 +195,7 @@ test("blocks streamed into an answer and new turns get the same widths", async (
     observer.observe(document.body, { attributes: true, attributeFilter: ["class"], subtree: true });
     const answer = document.getElementById("second-answer")!;
     answer.append(Object.assign(document.createElement("p"), { id: "paragraph-probe", textContent: "段落" }));
-    const code = Object.assign(document.createElement("div"), { id: "class-write-probe" });
+    const code = Object.assign(document.createElement("div"), { id: "code-probe" });
     code.innerHTML = '<div data-markdown-copy="code" data-theme="dark"><code>probe</code></div>';
     answer.append(code);
     for (let frame = 0; frame < 5; frame++) {
@@ -211,7 +204,7 @@ test("blocks streamed into an answer and new turns get the same widths", async (
     observer.disconnect();
     return targets;
   });
-  expect(rewrittenClasses).toEqual(["class-write-probe"]);
+  expect(rewrittenClasses).toEqual([]);
 });
 
 test("the new chat screen is left as it is and the first message applies the layout", async ({ context }) => {
@@ -229,7 +222,7 @@ test("the new chat screen is left as it is and the first message applies the lay
   await waitForFrames(page);
 
   const expected = WIDE_LAYOUTS[0]!;
-  expectBox(await measure(page, "#long-paragraph"), expected.text, "first answer text");
-  expectBox(await measure(page, "#code-block"), expected.wide, "first answer code");
-  expectBox(await measure(page, COMPOSER), expected.text, "composer after the first message");
+  for (const selector of ["#long-paragraph", "#code-block", "form[data-chatgpt-composer]"]) {
+    expectBox(await measure(page, selector), expected.column, `after the first message ${selector}`);
+  }
 });
