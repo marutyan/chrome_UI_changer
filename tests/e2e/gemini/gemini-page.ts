@@ -90,7 +90,6 @@ export async function readRootState(page: Page): Promise<Record<string, string |
       layout: html.getAttribute("data-uic-gemini-layout"),
       composer: html.getAttribute("data-uic-gemini-composer"),
       gutter: variable("--uic-gemini-gutter"),
-      textWidth: variable("--uic-gemini-text-width"),
       canvasWidth: variable("--uic-gemini-canvas-width"),
     };
   });

@@ -2,8 +2,8 @@ namespace UiChanger.Gemini {
   // 会話の列のどの要素へどの役割を付けるかの計画。DOMを読んで作るだけで、書き込みはDomTaggerが行う。
   export interface LayoutPlan {
     readonly roles: ReadonlyMap<Element, ReadonlySet<LayoutRole>>;
-    // 本文ブロックを文書順に並べたもの。入力欄を本文の左端へ揃えるときの計測に使う。
-    readonly textBlocks: readonly Element[];
+    // Model応答の本文の親を文書順に並べたもの。入力欄を本文の左端と幅へ揃えるときの計測に使う。
+    readonly contentRoots: readonly Element[];
     readonly composer: Element | null;
   }
 
@@ -31,13 +31,13 @@ namespace UiChanger.Gemini {
   // 会話の列（column）の中の全メッセージと入力欄について、役割の計画を作る。
   export function buildLayoutPlan(column: Element): LayoutPlan {
     const collector = new RoleCollector();
-    const textBlocks: Element[] = [];
+    const contentRoots: Element[] = [];
 
     for (const message of findMessages(column)) {
       const isAssistant = isAssistantMessage(message);
       planTurn(collector, column, message, isAssistant);
       if (isAssistant) {
-        textBlocks.push(...planAssistantContent(collector, message));
+        contentRoots.push(...planAssistantContent(collector, message));
       } else {
         planUserBubble(collector, message);
       }
@@ -48,7 +48,7 @@ namespace UiChanger.Gemini {
       planComposer(collector, column, composer);
     }
 
-    return { roles: collector.roles, textBlocks, composer };
+    return { roles: collector.roles, contentRoots, composer };
   }
 
   // ターン、キャンバス幅の枠、メッセージまでの経路、ターンから列までの祖先へ役割を付ける。
@@ -65,30 +65,26 @@ namespace UiChanger.Gemini {
     collector.add(message, isAssistant ? "assistant-message" : "user-message");
   }
 
-  // Model応答の本文の親を探し、直下の子をtext/wideへ分け、wide block内のコード・表・画像へ役割を付ける。本文ブロックを返す。
+  // Model応答の本文の親と、その直下のブロック、ブロック内のコード・表・画像、見出し欄とボタン欄へ役割を付ける。本文の親を返す。
   function planAssistantContent(collector: RoleCollector, message: Element): Element[] {
-    const textBlocks: Element[] = [];
-    for (const root of findContentRoots(message)) {
+    const roots = findContentRoots(message);
+    for (const root of roots) {
       collector.add(root, "content-root");
-      for (const child of root.children) {
-        if (classifyContentBlock(child) === "wide") {
-          collector.add(child, "wide-block");
-          planWideInner(collector, child);
-        } else {
-          collector.add(child, "text-block");
-          textBlocks.push(child);
-        }
+      for (const block of root.children) {
+        collector.add(block, "block");
+        planBlockInner(collector, block);
       }
     }
-    return textBlocks;
+    collector.addAll(message.querySelectorAll(RESPONSE_CHROME_SELECTOR), "response-chrome");
+    return roots;
   }
 
-  // wide blockの子孫のうち、幅と内部スクロールを調整する要素へ役割を付ける。
-  function planWideInner(collector: RoleCollector, wideBlock: Element): void {
-    collector.addAll(wideBlock.querySelectorAll(WIDE_INNER_SELECTOR), "wide-inner");
-    collector.addAll(wideBlock.querySelectorAll(WIDE_TABLE_SELECTOR), "wide-table");
-    collector.addAll(wideBlock.querySelectorAll(WIDE_SCROLLER_SELECTOR), "wide-scroller");
-    collector.addAll(wideBlock.querySelectorAll(WIDE_MEDIA_SELECTOR), "wide-media");
+  // ブロックの子孫のうち、幅と内部スクロールを調整する要素へ役割を付ける。
+  function planBlockInner(collector: RoleCollector, block: Element): void {
+    collector.addAll(block.querySelectorAll(BLOCK_INNER_SELECTOR), "block-inner");
+    collector.addAll(block.querySelectorAll(BLOCK_TABLE_SELECTOR), "block-table");
+    collector.addAll(block.querySelectorAll(BLOCK_SCROLLER_SELECTOR), "block-scroller");
+    collector.addAll(block.querySelectorAll(BLOCK_MEDIA_SELECTOR), "block-media");
   }
 
   // Userメッセージから吹き出しまでの間を全幅にし、吹き出しを右端へ寄せる役割を付ける。吹き出しがなければ何もしない。

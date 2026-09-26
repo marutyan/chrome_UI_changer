@@ -35,7 +35,7 @@ test("turning the layout off restores the original DOM exactly, and on applies i
   await page.bringToFront();
   await waitForFrames(page);
   expect((await readRootState(page)).layout).toBe("wide");
-  expect((await boxOf(page, "#first-paragraph")).width).toBe(1400);
+  expect((await boxOf(page, "#first-paragraph")).width).toBe(1680);
 
   await setGeminiEnabled(popup, false);
   await page.bringToFront();
@@ -93,7 +93,7 @@ test("rapid ON/OFF switching ends in a consistent state without errors", async (
   await page.bringToFront();
   await waitForFrames(page);
   expect((await readRootState(page)).layout).toBe("wide");
-  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1556, width: 1400 });
+  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1836, width: 1680 });
   expect(errors).toEqual([]);
 });
 
@@ -119,7 +119,7 @@ test("streamed responses are tagged as their blocks appear", async ({ context, e
     document.querySelector("#answer-streaming")?.append(paragraph);
   });
   await waitForFrames(page);
-  expect(await rolesOf(page, "#streamed-paragraph")).toBe("text-block");
+  expect(await rolesOf(page, "#streamed-paragraph")).toBe("block");
   await page.evaluate(() => {
     document.querySelector("#streamed-paragraph")?.append(" text keeps arriving for this answer.");
     const code = document.createElement("code-block");
@@ -128,8 +128,8 @@ test("streamed responses are tagged as their blocks appear", async ({ context, e
     document.querySelector("#answer-streaming")?.append(code);
   });
   await waitForFrames(page);
-  expect(await rolesOf(page, "#streamed-code")).toBe("wide-block");
-  expect(await boxOf(page, "#streamed-paragraph")).toMatchObject({ left: 156, width: 1400 });
+  expect(await rolesOf(page, "#streamed-code")).toBe("block");
+  expect(await boxOf(page, "#streamed-paragraph")).toMatchObject({ left: 156, width: 1680 });
   expect(await boxOf(page, "#streamed-code")).toMatchObject({ left: 156, width: 1680 });
 });
 
@@ -144,8 +144,8 @@ test("re-rendered elements are tagged again and class rewrites keep the layout",
     response.replaceWith(fresh);
   });
   await waitForFrames(page);
-  expect(await rolesOf(page, "#first-paragraph")).toBe("text-block");
-  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1556, width: 1400 });
+  expect(await rolesOf(page, "#first-paragraph")).toBe("block");
+  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1836, width: 1680 });
 
   // 模擬2: class属性を書き換える。目印はclassではないため、幅は変わらない。
   await page.evaluate(() => {
@@ -154,7 +154,7 @@ test("re-rendered elements are tagged again and class rewrites keep the layout",
     }
   });
   await waitForFrames(page);
-  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1556, width: 1400 });
+  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1836, width: 1680 });
   expect((await boxOf(page, "#code-1")).width).toBe(1680);
 
   // 模擬3: ページ側がhtml要素の属性とstyleを消す。次のDOM変更で書き戻す。
@@ -165,8 +165,8 @@ test("re-rendered elements are tagged again and class rewrites keep the layout",
     document.querySelector("infinite-scroller")?.append(document.createElement("div"));
   });
   await waitForFrames(page);
-  expect(await readRootState(page)).toMatchObject({ layout: "wide", textWidth: "1400px", canvasWidth: "1680px" });
-  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1556, width: 1400 });
+  expect(await readRootState(page)).toMatchObject({ layout: "wide", canvasWidth: "1680px" });
+  expect(await boxOf(page, "#first-paragraph")).toEqual({ left: 156, right: 1836, width: 1680 });
 });
 
 test("SPA navigation follows other conversations, a new chat, and a non-conversation page", async ({
@@ -181,15 +181,15 @@ test("SPA navigation follows other conversations, a new chat, and a non-conversa
   ));
   await waitForFrames(page);
   expect(page.url()).toBe("https://gemini.google.com/app/1a2b3c4d5e6f7089");
-  expect(await rolesOf(page, "#paragraph-b1")).toBe("text-block");
-  expect(await rolesOf(page, "#code-b1")).toBe("wide-block");
-  expect(await boxOf(page, "#paragraph-b1")).toMatchObject({ left: 156, width: 1400 });
+  expect(await rolesOf(page, "#paragraph-b1")).toBe("block");
+  expect(await rolesOf(page, "#code-b1")).toBe("block");
+  expect(await boxOf(page, "#paragraph-b1")).toMatchObject({ left: 156, width: 1680 });
   expect(await boxOf(page, "#code-b1")).toMatchObject({ left: 156, width: 1680 });
-  expect(await boxOf(page, ".input-area-container")).toEqual({ left: 156, right: 1556, width: 1400 });
-  // 差し替わったchat-windowのリサイズにも追従する。1440pxの画面では本文1200px。
+  expect(await boxOf(page, ".input-area-container")).toEqual({ left: 156, right: 1836, width: 1680 });
+  // 差し替わったchat-windowのリサイズにも追従する。1440pxの画面ではキャンバス1299.6px。
   await page.setViewportSize({ width: 1440, height: 1000 });
   await waitForFrames(page);
-  expect((await boxOf(page, "#paragraph-b1")).width).toBe(1200);
+  expect((await boxOf(page, "#paragraph-b1")).width).toBe(1299.6);
   await page.setViewportSize({ width: 1920, height: 1000 });
   await waitForFrames(page);
   // 目印は新しい会話の中だけにある。
@@ -199,15 +199,15 @@ test("SPA navigation follows other conversations, a new chat, and a non-conversa
     ),
   ).toBe(true);
 
-  // 新規チャット: 本文がないため入力欄は移行元と同じ中央寄せ。枠（input-container）=min(1848 - 92.4, 1400)=1400pxで左端296px、
-  // 枠の左右のpadding 16pxの内側（1368px）で入力欄=min(1368 - 92.4, 1400)=1275.6px、左端=296 + 16 + 46.2=358.2px。
+  // 新規チャット: 本文がないため、入力欄は枠（input-container、列の全幅）の中央にキャンバス幅1680pxで置く。
+  // 左端=72 + (1848 - 1680) / 2 = 156px。会話画面と同じ位置と幅になる。
   await page.evaluate(() => (window as unknown as { fixtureNavigate(id: string, path: string): void }).fixtureNavigate(
     "tpl-new-chat",
     "/app",
   ));
   await waitForFrames(page);
   expect(await readRootState(page)).toMatchObject({ layout: "wide", composer: null });
-  expect(await boxOf(page, ".input-area-container")).toEqual({ left: 358.2, right: 1633.8, width: 1275.6 });
+  expect(await boxOf(page, ".input-area-container")).toEqual({ left: 156, right: 1836, width: 1680 });
   expect(await boxOf(page, ".zero-state-container")).toMatchObject({ left: 72, width: 1848 });
 
   // 会話画面でないページ: 目印、属性、寸法をすべて外す。
@@ -227,7 +227,7 @@ test("SPA navigation follows other conversations, a new chat, and a non-conversa
     "/app/1a2b3c4d5e6f7089",
   ));
   await waitForFrames(page);
-  expect(await boxOf(page, "#paragraph-b1")).toMatchObject({ left: 156, width: 1400 });
+  expect(await boxOf(page, "#paragraph-b1")).toMatchObject({ left: 156, width: 1680 });
 });
 
 test("the popup reports Active, window too narrow, and Standard layout for a Gemini tab", async ({

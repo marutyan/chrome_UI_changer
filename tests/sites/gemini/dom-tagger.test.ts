@@ -32,17 +32,17 @@ namespace GeminiDomTaggerTests {
 
   test("applying the same plan again does not write to the DOM", () => {
     const { tagger, first, second } = setup();
-    tagger.apply(plan([[first, ["text-block"]], [second, ["wide-block"]]]));
+    tagger.apply(plan([[first, ["block"]], [second, ["content-root"]]]));
     const writes = first.attributeWrites + second.attributeWrites;
-    tagger.apply(plan([[first, ["text-block"]], [second, ["wide-block"]]]));
+    tagger.apply(plan([[first, ["block"]], [second, ["content-root"]]]));
     assert.equal(first.attributeWrites + second.attributeWrites, writes);
   });
 
-  test("a block that changes from text to wide is rewritten, and stale roles are removed", () => {
+  test("an element whose roles change is rewritten, and stale roles are removed", () => {
     const { tagger, first, second } = setup();
-    tagger.apply(plan([[first, ["text-block"]], [second, ["text-block"]]]));
-    tagger.apply(plan([[first, ["wide-block"]]]));
-    assert.deepEqual(rolesOf(first), ["wide-block"]);
+    tagger.apply(plan([[first, ["block"]], [second, ["block"]]]));
+    tagger.apply(plan([[first, ["block", "block-media"]]]));
+    assert.deepEqual(rolesOf(first), ["block", "block-media"]);
     assert.equal(second.hasAttribute("data-uic-gemini"), false);
   });
 
@@ -76,8 +76,8 @@ namespace GeminiDomTaggerTests {
     // Angularがclass属性を書き換えても、役割は別の属性にあるため残る。
     const { tagger, first } = setup();
     first.setAttribute("class", "ng-star-inserted");
-    tagger.apply(plan([[first, ["text-block"]]]));
+    tagger.apply(plan([[first, ["block"]]]));
     first.setAttribute("class", "rerendered");
-    assert.deepEqual(rolesOf(first), ["text-block"]);
+    assert.deepEqual(rolesOf(first), ["block"]);
   });
 }

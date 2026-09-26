@@ -3,7 +3,7 @@
   Geminiの会話画面を模したfixture。要素名、class名、親子関係は2026年9月の実際のGeminiのDOMに合わせて手で書いた
   （chat-window > .chat-container > chat-window-content と input-container、.conversation-container > user-query と model-response、
   model-response > … > message-content > .markdown、input-container > .input-area-container > fieldset > input-area-v2 など）。
-  既定のCSSはGeminiの標準表示の振る舞い（本文の各ブロックを708pxで中央寄せ、表は列の幅いっぱい、入力欄は660pxで中央寄せ、
+  既定のCSSはGeminiの標準表示の振る舞い（本文の各ブロックとボタン欄を708pxで中央寄せ、表は左右のpaddingで900px幅の中央、入力欄は660pxで中央寄せ、
   サイドバーはmain要素の内側）を手で再現したもので、Geminiのstyle sheetの写しではない。本文は個人情報を含まない架空の内容。
 -->
 <html lang="en">
@@ -163,6 +163,10 @@
       .table-block {
         max-width: 100%;
         overflow-x: auto;
+      }
+      .table-content,
+      .table-footer {
+        padding-inline: max(0px, 50% - 450px);
       }
       table {
         border-collapse: collapse;

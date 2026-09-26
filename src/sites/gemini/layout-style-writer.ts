@@ -26,17 +26,16 @@ namespace UiChanger.Gemini {
     writeLayout(metrics: LayoutMetrics | null): void {
       if (metrics === null) {
         this.removeAttributes([ROOT_ATTRIBUTES.enabled, ROOT_ATTRIBUTES.layout]);
-        this.removeVariables([CSS_VARIABLES.gutter, CSS_VARIABLES.textWidth, CSS_VARIABLES.canvasWidth]);
+        this.removeVariables([CSS_VARIABLES.gutter, CSS_VARIABLES.canvasWidth]);
         return;
       }
       this.writeAttribute(ROOT_ATTRIBUTES.enabled, "true");
       this.writeAttribute(ROOT_ATTRIBUTES.layout, metrics.compact ? "compact" : "wide");
       this.writeVariable(CSS_VARIABLES.gutter, metrics.gutterPx);
-      this.writeVariable(CSS_VARIABLES.textWidth, metrics.textWidthPx);
       this.writeVariable(CSS_VARIABLES.canvasWidth, metrics.canvasWidthPx);
     }
 
-    // 入力欄を本文へ揃える値を書く。nullなら外し、CSSは移行元と同じ中央寄せの幅へ戻る。
+    // 入力欄を本文の親へ揃える値を書く。nullなら外し、CSSは会話キャンバスの幅で中央に置く。
     writeComposerAlignment(alignment: ComposerAlignment | null): void {
       if (alignment === null) {
         this.removeAttributes([ROOT_ATTRIBUTES.composer]);

@@ -80,7 +80,7 @@ namespace GeminiLayoutTests {
       inputContainer.rect = { left: 72, width: 1848 };
       inputContainer.clientWidth = 1848;
     }
-    page.paragraph.rect = { left: 208, width: 1400 };
+    page.markdown.rect = { left: 156, width: 1680 };
 
     const layout = new Gemini.GeminiLayout({
       root: page.document as unknown as ParentNode,
@@ -123,13 +123,13 @@ namespace GeminiLayoutTests {
     assert.equal(html.getAttribute("data-uic-gemini-enabled"), "true");
     assert.equal(html.getAttribute("data-uic-gemini-layout"), "wide");
     assert.equal(html.style.getPropertyValue("--uic-gemini-gutter"), "46.2px");
-    assert.equal(html.style.getPropertyValue("--uic-gemini-text-width"), "1400px");
     assert.equal(html.style.getPropertyValue("--uic-gemini-canvas-width"), "1680px");
     assert.equal(html.getAttribute("data-uic-gemini-composer"), "aligned");
-    assert.equal(html.style.getPropertyValue("--uic-gemini-composer-inset"), "136px");
-    assert.equal(html.style.getPropertyValue("--uic-gemini-composer-width"), "1400px");
-    assert.deepEqual(rolesOf(page.paragraph), ["text-block"]);
-    assert.deepEqual(rolesOf(page.codeBlock), ["wide-block"]);
+    // 入力欄の親（input-container）の左端72pxから本文の親の左端156pxまで84px、幅は本文の親と同じ1680px。
+    assert.equal(html.style.getPropertyValue("--uic-gemini-composer-inset"), "84px");
+    assert.equal(html.style.getPropertyValue("--uic-gemini-composer-width"), "1680px");
+    assert.deepEqual(rolesOf(page.paragraph), ["block"]);
+    assert.deepEqual(rolesOf(page.codeBlock), ["block"]);
     assert.deepEqual(rolesOf(page.composer), ["composer"]);
 
     assert.equal(mutations.connected().length, 1);
@@ -210,7 +210,7 @@ namespace GeminiLayoutTests {
     harness.emitMutation();
     assert.equal(harness.frames.pending.size, 1);
     harness.frames.runFrame();
-    assert.deepEqual(rolesOf(streamed), ["text-block"]);
+    assert.deepEqual(rolesOf(streamed), ["block"]);
     assert.deepEqual(rolesOf(response), ["turn", "turn-frame", "assistant-message"]);
   });
 
@@ -231,7 +231,7 @@ namespace GeminiLayoutTests {
     markdown.append(fresh);
     harness.emitMutation();
     harness.frames.runFrame();
-    assert.deepEqual(rolesOf(fresh), ["text-block"]);
+    assert.deepEqual(rolesOf(fresh), ["block"]);
     assert.deepEqual(rolesOf(harness.page.paragraph), []);
   });
 
@@ -251,7 +251,6 @@ namespace GeminiLayoutTests {
     harness.emitResize();
     harness.frames.runFrame();
     assert.equal(harness.layout.getStatus(), "applied");
-    assert.equal(html.style.getPropertyValue("--uic-gemini-text-width"), "1289.6px");
     assert.equal(html.style.getPropertyValue("--uic-gemini-canvas-width"), "1531.4px");
   });
 
@@ -316,7 +315,7 @@ namespace GeminiLayoutTests {
     harness.emitMutation();
     harness.frames.runFrame();
     assert.equal(harness.layout.getStatus(), "applied");
-    assert.deepEqual(rolesOf(harness.page.paragraph), ["text-block"]);
+    assert.deepEqual(rolesOf(harness.page.paragraph), ["block"]);
   });
 
   test("enable on a page that is not a conversation leaves the DOM untouched", () => {

@@ -48,26 +48,19 @@ html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
   margin-inline: auto !important;
 }
 
+/* 本文の親の直下のブロック。文章、コード、表、数式、画像をすべて本文の親の幅いっぱい（最大でキャンバス幅）にする。
+ * Geminiは各ブロックを708pxで中央に置くため、最大幅と中央寄せを外して左端を揃える。 */
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="text-block"]) {
-  box-sizing: border-box !important;
-  width: min(100%, var(--uic-gemini-text-width)) !important;
-  max-width: var(--uic-gemini-text-width) !important;
-  margin-inline: 0 auto !important;
-}
-
-html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="wide-block"]) {
+  :where([data-uic-gemini~="block"]) {
   box-sizing: border-box !important;
   width: 100% !important;
-  max-width: var(--uic-gemini-canvas-width) !important;
+  max-width: none !important;
   margin-inline: 0 !important;
-  overflow-x: auto;
 }
 
-/* wide block内のコード・表・数式。wide blockの幅へ合わせ、はみ出す分は内部でスクロールさせる。 */
+/* ブロック内のコード・表・数式。ブロックの幅へ合わせ、はみ出す分は内部でスクロールさせる。 */
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="wide-inner"]) {
+  :where([data-uic-gemini~="block-inner"]) {
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -75,22 +68,32 @@ html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
 }
 
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="wide-table"]) {
+  :where([data-uic-gemini~="block-table"]) {
   display: table !important;
   table-layout: auto !important;
 }
 
-/* 表の横スクロールの枠。Geminiが付ける最大幅を外す。wide-innerより後に置く。 */
+/* 表の横スクロールの枠。Geminiが付ける最大幅と、表を中央に置く左右のpaddingを外す。block-innerより後に置く。 */
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="wide-scroller"]) {
+  :where([data-uic-gemini~="block-scroller"]) {
   width: 100% !important;
   max-width: none !important;
+  padding-inline: 0 !important;
 }
 
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
-  :where([data-uic-gemini~="wide-media"]) {
+  :where([data-uic-gemini~="block-media"]) {
   max-width: 100%;
   height: auto;
+}
+
+/* 応答の見出し欄、ボタン欄、思考過程の欄。Geminiの708pxの中央寄せを外し、本文と同じ左端から全幅にする。 */
+html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
+  :where([data-uic-gemini~="response-chrome"]) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
 }
 
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
@@ -114,13 +117,16 @@ html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
   margin-inline-end: 0 !important;
 }
 
-/* 入力欄。本文の位置を測れないとき（新規チャットなど）は、移行元と同じく本文幅で中央に置く。 */
+/*
+ * 入力欄。枠は列の全幅にし、入力欄をキャンバス幅で中央に置く。本文の親の位置を測れないとき（新規チャットなど）はこの配置になる。
+ * キャンバス幅は余白を引いた後の幅なので、ここで余白をもう一度引かない。
+ */
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
   :where([data-uic-gemini~="composer-frame"]) {
   box-sizing: border-box !important;
-  width: min(calc(100% - 2 * var(--uic-gemini-gutter)), var(--uic-gemini-text-width)) !important;
-  max-width: var(--uic-gemini-text-width) !important;
-  margin-inline: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
 }
 
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
@@ -133,8 +139,8 @@ html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
   :where([data-uic-gemini~="composer"]) {
   box-sizing: border-box !important;
-  width: min(calc(100% - 2 * var(--uic-gemini-gutter)), var(--uic-gemini-text-width)) !important;
-  max-width: var(--uic-gemini-text-width) !important;
+  width: min(100%, var(--uic-gemini-canvas-width)) !important;
+  max-width: none !important;
   left: 0 !important;
   right: 0 !important;
   margin-inline: auto !important;
@@ -147,14 +153,7 @@ html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"]
   max-width: 100% !important;
 }
 
-/* 本文の位置を測れたときは、入力欄の左端と幅を本文ブロックへ揃える。枠は全幅にし、位置は入力欄の左余白で決める。 */
-html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"][data-uic-gemini-composer="aligned"]
-  :where([data-uic-gemini~="composer-frame"]) {
-  width: 100% !important;
-  max-width: none !important;
-  margin-inline: 0 !important;
-}
-
+/* 本文の親の位置を測れたときは、入力欄の左端と幅を本文の親へ揃える。位置は入力欄の左余白で決める。 */
 html[data-uic-gemini-enabled="true"][data-uic-gemini-layout="wide"][data-uic-gemini-composer="aligned"]
   :where([data-uic-gemini~="composer"]) {
   width: var(--uic-gemini-composer-width) !important;

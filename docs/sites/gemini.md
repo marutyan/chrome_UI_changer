@@ -8,8 +8,8 @@ Gemini（`https://gemini.google.com/*`）の会話画面を横長ディスプレ
 |---|---|
 | `src/sites/gemini/layout-markers.ts` | 拡張が付ける目印の単一情報源。役割の属性名と役割の一覧、html要素の属性、CSS変数 |
 | `src/sites/gemini/gemini-selectors.ts` | GeminiのDOMを探すselectorの単一情報源 |
-| `src/sites/gemini/layout-metrics.ts` | 寸法の計算（純関数）。列幅から余白・キャンバス・本文幅を、実測値から入力欄の位置と幅を計算する |
-| `src/sites/gemini/content-classifier.ts` | Model応答の本文の親の特定と、直下の子のtext/wide分類（DOMを読むだけ） |
+| `src/sites/gemini/layout-metrics.ts` | 寸法の計算（純関数）。列幅から余白・キャンバス幅を、実測値から入力欄の位置と幅を計算する |
+| `src/sites/gemini/content-classifier.ts` | Model応答の本文の親の特定（DOMを読むだけ） |
 | `src/sites/gemini/conversation-locator.ts` | 会話画面の範囲、メッセージ、ターン、入力欄とその枠、Userの吹き出しの検出（DOMを読むだけ） |
 | `src/sites/gemini/layout-plan.ts` | 検出と分類の結果から「どの要素へどの役割を付けるか」の計画を作る（DOMを読むだけ） |
 | `src/sites/gemini/dom-tagger.ts` | 計画をDOMへ反映する。差分だけを書き、計画にない目印を文書全体から外す |
@@ -26,7 +26,7 @@ ON/OFFの保存、popupとの通信、起動、多重enable/disableの防止は�
 1. `findConversationRegion`で会話画面を探す。見つからなければ目印、属性、CSS変数をすべて外して終わる
 2. `buildLayoutPlan`で会話の列の中の役割の計画を作り、`DomTagger.apply`で差分だけを書く
 3. 会話の列の`clientWidth`を測り、`calculateLayoutMetrics`で寸法を計算して`LayoutStyleWriter`で書く
-4. wideのときは、最後に表示されている本文ブロックと入力欄の親の位置を測り、`calculateComposerAlignment`で入力欄の位置と幅を書く
+4. wideのときは、最後に表示されている本文の親と入力欄の基準の箱の位置を測り、`calculateComposerAlignment`で入力欄の位置と幅を書く
 
 ## レイアウトモデル
 
@@ -36,19 +36,21 @@ Geminiの会話の列（`chat-window`、サイドバーを含まない）の実�
 |---|---|
 | 左右余白 `g` | `clamp(16px, 2.5% × W, 48px)` |
 | 会話キャンバス `C` | `min(W - 2g, 1680px)` |
-| 本文幅 `T` | `min(C, clamp(1200px, 80% × W, 1400px))` |
 
 `W < 960px`では`compact`として幅の上書きをすべて止め、Geminiの標準表示にする。popupには「Standard layout (window too narrow)」と出る。
 
+文章（段落、見出し、箇条書き）、コード、表、数式、画像、入力欄は、すべて同じ幅`C`と同じ左端にする（2026年9月26日の仕様変更。以前は文章だけを本文幅`min(C, clamp(1200px, 80% × W, 1400px))`にし、コードや表などだけを`C`にしていた）。
+
 | 要素 | 幅と位置 |
 |---|---|
-| ターンの枠（`turn-frame`） | `min(100% - 2g, C)`で中央。ターンの親からchat-windowの手前までの祖先は全幅にする |
-| text block（段落、見出し、箇条書きなど） | `min(100%, T)`で左寄せ |
-| wide block（コード、表、画像、グラフ、横長数式、既知の大型カード） | 本文の親の幅いっぱい（最大`C`）。はみ出す分はブロック内でスクロールする |
+| ターンの枠（`turn-frame`） | `min(100% - 2g, C)`で列の中央。ターンの親からchat-windowの手前までの祖先は全幅にする |
+| 本文の親（`.markdown`）とその直下のブロック | 本文の親の幅いっぱい（`C`）で左端をそろえる。Geminiの708pxの中央寄せを外す。はみ出す分はコードや表の中でスクロールする |
+| 表 | 表の枠（`.table-content`、`.table-footer`）の中央寄せのpaddingを外し、ブロックの幅いっぱいにする |
+| 応答の見出し欄、ボタン欄、思考過程の欄（`.response-container-header`、`.response-container-footer`、`.response-footer`、`message-actions`、`.thoughts-container`） | 本文と同じ左端から全幅 |
 | Userの吹き出し | 幅はGeminiの標準のまま、キャンバスの右端へ寄せる |
-| 入力欄 | 本文ブロックの左端と幅へ揃える（実測）。本文がない画面（新規チャット）では移行元と同じく本文幅で中央に置く |
+| 入力欄 | 本文の親の左端と幅へ揃える（実測）。本文がない画面（新規チャット）では、列の全幅の枠の中央に幅`C`で置く（会話画面と同じ位置になる） |
 
-例（サイドバーを閉じた1920pxの画面、`W=1848`）: 余白46.2px、キャンバス1680px、本文1400px。
+例（サイドバーを閉じた1920pxの画面、Geminiのサイドバー52pxで`W=1868`）: 余白46.7px、キャンバス1680px、左端146px。
 
 ## 目印
 
@@ -59,7 +61,7 @@ Geminiの会話の列（`chat-window`、サイドバーを含まない）の実�
 
 ## 2026年9月の実DOMで確かめた構造
 
-2026年9月26日に、実際のgemini.google.comから保存したDOMのスナップショット（コード・表を含む会話画面と、新規チャット画面`/app`）で確かめた。スナップショットは個人の会話から作るため、リポジトリには入れていない。
+2026年9月26日に、実際のgemini.google.comから保存したDOMのスナップショット（コード・表を含む会話画面と、新規チャット画面`/app`）で確かめた。スナップショットは個人の会話から作るため、リポジトリには入れていない。同じ日に、Angularが部品ごとのCSSを当てるための属性（`_nghost-…`、`_ngcontent-…`）を残した会話画面のスナップショットを撮り直し、部品のCSSが効いた状態で幅の決まり方を確かめた。
 
 ### 会話画面の親子関係
 
@@ -93,18 +95,18 @@ main.chat-app
 ### 本文の中のブロック
 
 - 本文の親（`.markdown`）の直下に、`h3`、`h4`、`p`、`ol`、`ul`、表の包み（`div.horizontal-scroll-wrapper > .table-block-component > response-element > table-block > .table-block > .table-content > table`）が並ぶ。
-- コードブロックは`response-element.no-md > code-block > .code-block > … > pre`。今回の会話では箇条書きの項目の中にあり、その箇条書き全体がwide blockになる（設計どおり、深さを問わずコードを含む子はwide）。
-- 段落内のリンクや引用は`response-element > link-block`、`source-footnote > sup`、`sources-carousel-inline > source-inline-chip`で、段落はtext blockのまま。
-- 数式は今回の会話になかった。Geminiのstyle sheetには`.math-block .katex-display`の規則があり、`.katex-display`はwide blockの許可リストに入っている。画像と図も今回はなかった。
+- コードブロックは`response-element.no-md > code-block > .code-block > … > pre`。今回の会話では箇条書きの項目の中にあり、箇条書きがブロックになる。項目の中のコードは項目の字下げの分だけ内側に置かれ、`pre`はさらにGeminiのコード枠の内側の余白（32px）の分だけ内側から始まる。
+- 段落内のリンクや引用は`response-element > link-block`、`source-footnote > sup`、`sources-carousel-inline > source-inline-chip`。
+- 数式、画像、図は今回の会話になかった。Geminiのstyle sheetには`.math-block .katex-display`の規則がある。
 
 ### Geminiが幅を決めている仕組み
 
 `chat-window-content`に`enable-extended-and-xl-grid`と`enable-luminous-content-width-update`のclassが付き、次の規則で幅が決まる。移行元の頃の「会話の列全体を約760pxに狭める」方式ではなくなっていた。
 
 - 会話の列と`.conversation-container`は全幅（`max-width: none`）。本文の親も全幅。
-- 本文の親の直下の各ブロックに`max-width: 708px; margin-inline: auto`（詳細度の高い`:not(#_)`付き）が付き、1つずつ中央に置かれる。コードを含むブロックは740px、表を含むブロックは`max-width: none`で列の幅いっぱい。
+- 本文の親の直下の各ブロックに`max-width: 708px; margin-inline: auto`（詳細度の高い`:not(#_)`付き）が付き、1つずつ中央に置かれる。コードを含むブロックは740px。表を含むブロックは`max-width: none`で列の幅いっぱいだが、中の`.table-content`と`.table-footer`に`padding-inline: max(0px, 50% - 450px)`（3列以下は354px）が付き、表は900px幅で中央に置かれる。
 - `user-query`は`max-width: 708px; margin-inline: auto`。吹き出しは`.query-content`の`justify-content: flex-end`で右に寄り、最大幅は476pxから左右の余白を引いた幅。
-- `.response-container-header`、`.response-container-footer`、`model-response-disclaimers`も`max-width: 708px; margin-inline: auto`。拡張はこれらに触れないため、wideの間もキャンバスの中で708px幅の中央に残る。
+- `.response-container-header`、`.response-container-footer`、`.response-footer`、`.thoughts-container`、`model-response-disclaimers`も`max-width: 708px; margin-inline: auto`。ボタンの並び`message-actions`は`max-width: 708px; margin-inline: calc(-6px + max(0px, 50% - 354px)) auto`。
 - `.input-area-container`は`max-width: 660px`で中央寄せ。`input-container`は`position: relative`、`display: flex`（縦並び）、左右のpadding 16px。
 - 新規チャット画面と、入力欄が画面中央から下へ移るアニメーションの間、`.input-area-container`にはstyle属性で`position: absolute`が付く。
 - CSS変数`--bard-chat-window-content-width-default: 708px`、`--bard-chat-window-max-width-default`（708px + 16px）が既定の幅の元になっている。
@@ -119,7 +121,8 @@ main.chat-app
 | ターン | `.conversation-container`の直下の`user-query`と`model-response`がターンになる。`[class*="turn"]`などに一致する要素はなかった |
 | 入力欄の枠 | 実DOMには`.bottom-container`がなく、子が1つだけの包み要素を遡る処理が枠を決めていた。通常は`input-container`になるが、撮影時に付いていた目印では、会話の履歴を含む`.chat-container`が枠になっていた（目印を付けた時点で`.chat-container`の子が`input-container`だけだったと考えられる）。`input-container`で止めるよう直した |
 | 入力欄の位置 | `.input-area-container`が`position: absolute`のとき、入力欄は包含ブロックのpadding領域の左端から始まるのに、親の内容領域を基準に測っていた。スナップショットでは本文と左端がそろわず、実際のGeminiのCSS（`input-container`が`position: relative`で左右padding 16px）では16pxずれる。包含ブロック（offsetParent）を基準に測るよう直した |
-| wide blockの分類 | 表の包みとコードを含む箇条書きがwide、それ以外の見出し・段落・箇条書きがtextになった |
+| 表の位置 | 表の枠の中央寄せのpaddingで、表が900px幅で中央に残っていた（実機で表480/900px）。拡張で外すようにした |
+| 見出し欄とボタン欄 | 708px幅で中央に残っていた。本文と同じ左端から全幅にした |
 
 ## selector方針
 
@@ -141,12 +144,13 @@ main.chat-app
 - `.conversation-container`
 - Gemini固有の入力欄（`.input-area-container`、`rich-textarea`）
 
-### wide blockの許可リスト
+### ブロックの内側
 
-本文の親の直下の子のうち、次を含むものをwide blockにする。未知のカードは、操作UIを誤って全幅にしないようtext blockにする。
+本文の親の直下の子は、種類を区別せずすべて同じ幅のブロックにする。ブロックの内側では次の要素へ役割を付ける。
 
-- 深さを問わず含めばwide: `pre`、`code-block`、`table`、`[role="table"]`、`.table-block`、`table-block`、`.table-block-component`、`.horizontal-scroll-wrapper`、`[class*="code-block"]`、`[class*="formatted-code-block"]`、`.katex-display`
-- 子自身か直接の子のときだけwide: `img`、`svg`、`canvas`、`data-testid`に`research`か`tool`を含む要素、`data-test-id`に`tool`を含む要素
+- ブロックの幅へ合わせて内部でスクロールさせる: `pre`、`code-block`、`table`、`[role="table"]`、`.table-block`、`.table-block-component`、`.horizontal-scroll-wrapper`、`.katex-display`
+- 最大幅と中央寄せのpaddingを外す表の枠: `.table-block`、`.horizontal-scroll-wrapper`、`.table-content`、`.table-footer`
+- ブロックからはみ出さないよう縮める画像類: `img`、`figure`、`canvas`（ボタンのアイコンの`svg`は寸法を変えないよう含めない）
 
 ### 保守
 
@@ -154,13 +158,13 @@ Gemini更新後に表示が効かない場合は、まず`gemini-selectors.ts`�
 
 ## 移行元から変えた点
 
-数値（1200〜1400px、1680px、960px未満compact、余白のclamp）は変えていない。次は移行元の不具合の修正で、見た目が変わるものを含む。
+1680px、960px未満compact、余白のclampは移行元と同じ。本文幅（1200〜1400px）は2026年9月26日の仕様変更でなくした。次は移行元の不具合の修正で、見た目が変わるものを含む。
 
 | 項目 | 移行元 | 統合版 | 理由 |
 |---|---|---|---|
 | 幅を測る要素 | `main`（Geminiではサイドバーを含む） | `chat-window`（幅がなければ`main`） | サイドバーを開閉しても`W`が変わらず、compact判定と寸法が追従しなかった |
 | 会話画面でないページ | 証拠のない`main`もfallbackとして返し、設定画面などにも属性とCSS変数を付けていた | 証拠がなければ何もしない | fail closedの方針どおりにする |
-| 入力欄の位置 | 本文幅から余白を2回引いた幅で中央寄せ。広い画面では本文より右にずれていた（移行元のスクリーンショットでは1600pxの画面で本文の左端140px、入力欄226px） | 本文ブロックの左端と幅を実測して揃える | 「Model本文と入力欄の左端・幅を統一」を満たすため |
+| 入力欄の位置 | 本文幅から余白を2回引いた幅で中央寄せ。広い画面では本文より右にずれていた（移行元のスクリーンショットでは1600pxの画面で本文の左端140px、入力欄226px） | 本文の親の左端と幅を実測して揃える。本文がない画面ではキャンバス幅で中央に置く | 「Model本文と入力欄の左端・幅を統一」を満たすため |
 | Userの吹き出し | Gemini内部の中央寄せの列に残り、キャンバスの右端へ寄らなかった | 標準の幅のまま右端へ寄せる | 「Userメッセージの右寄せ」を満たすため |
 | 幅の経路の目印 | メッセージ自身がターンのとき、html要素まで`width-path`を付け、OFF後も`main`、`body`、`html`に残していた | ターンの親からchat-windowの手前までに限る | 撤去漏れと、無関係な祖先への幅指定をなくす |
 | ターンの判定 | 付けたclass名（`gcuic-turn-frame`）が`[class*="turn"]`に一致し、入れ子のターンが再計算のたびに内側へずれた | 目印をclassから専用のdata属性へ移した | 判定が自分の目印に影響されないようにする |
@@ -176,22 +180,21 @@ Gemini更新後に表示が効かない場合は、まず`gemini-selectors.ts`�
 ## 既知の制約
 
 - GeminiのDOMは公開APIではない。class名や構造が変わるとselectorの保守が必要になる。E2Eのfixtureは2026年9月の実DOMの親子関係を手で再現したもので、Geminiの見た目のCSSは標準表示の振る舞いを近似しているだけである。
-- 本文の親の外にある応答の見出し欄とボタンの欄（`.response-container-header`、`.response-container-footer`）は、Geminiの708px幅の中央寄せのまま残る。wideの間は本文の左端とそろわない。
+- 会話の容器の直下にある`model-response-disclaimers`は、ターンの外にあるため708px幅の中央寄せのまま残る（2026年9月の実DOMでは中身が空）。
+- 箇条書きの項目の中にあるコードや表は、項目の字下げの分だけ本文の左端より内側に置く。
 - 入力欄の位置は、最後に表示されている本文ブロックの位置から実測する。本文のない新規チャット画面では移行元と同じ中央寄せになり、最初の応答が出た時点で本文の位置へ移る。
 - Userの吹き出しは`.user-query-bubble-with-background`を目印にする。見つからない場合は移行元と同じ配置になる。
 - DOM変更はElementの追加・削除だけを監視する。ページ側がhtml要素の属性やstyleだけを書き換えた場合は、次のDOM変更またはリサイズで書き戻す。
 - 背景タブではrAFが止まるため、再計算はタブが前面に出たときに行う。
 - 再計算は会話の列全体を毎回調べる。非常に長い会話のストリーミング中は1フレームあたりの処理が増える。
 - compactの間も要素の目印は残す（CSSは効かない）。OFFにすると外す。
-- 未知のカードはtext block幅で表示する。
+- 未知のカードも本文と同じ幅で表示する。
 
 ## テスト
 
-- 単体テスト（`tests/sites/gemini/*.test.ts`、`fake-dom.ts`の模擬DOMを使う）: 寸法の計算、text/wide分類、本文の親、会話画面の検出とfail closed、入力欄と枠、計画、差分書き込みと撤去、html要素への書き込み、`GeminiLayout`と共通ライフサイクルの結線（監視の張り外し、素早いON/OFF、DOM変更とリサイズ、SPA遷移、非表示、例外）、CSSがprefixと目印だけを使うこと。
-- E2E（`tests/e2e/gemini/*.spec.ts`、fixtureは`tests/e2e/gemini/fixtures/`）: 拡張を読み込んだChromiumで、本文・wide block・入力欄・Userの吹き出しの位置と幅、画面幅によるcompact/wideの切り替えと境界での静止、サイドバー開閉、ページ全体の横スクロールなしとブロック内スクロール、popupからのOFFで元のDOMへ戻ることとON、素早いON/OFF、ストリーミング相当の追加、再描画とclass書き換え、SPA遷移、会話画面でないページへの非適用、popupの状態表示。
-- 実DOMのスナップショットのE2E（`tests/e2e/gemini/snapshot.spec.ts`、手元専用）: 環境変数`UIC_SNAPSHOT_DIR`に`uic-snap-gemini-conversation-mixed.html`と`uic-snap-gemini-newchat.html`の置き場所を渡したときだけ動き、なければskipする。`UIC_SNAPSHOT_DIR=<置き場所> npx playwright test tests/e2e/gemini`で実行する。スナップショットを`https://gemini.google.com/app/…`として返し、1456px、1920px、2560px、1100px、900px（サイドバーを開いた状態）とサイドバーを閉じた1100pxで、本文とwide blockの幅、入力欄と本文の左端・幅、Userの右寄せ、横スクロールがないこと、compactでOFFと同じ表示になること、OFFで元のDOMへ戻ることを実測する。新規チャット画面は1920pxと2560pxで、入力欄が列の中央にあり、枠が`input-container`で、履歴の幅が変わらないことを確かめる。1920pxのON/OFFの全ページのスクリーンショットをテストの出力先（`test-results/`）へ保存する。
-  - 2026年9月のスナップショットは、Angularが部品のCSSを閉じ込めるための属性（`_nghost-…`、`_ngcontent-…`）を保存していない。そのため部品に閉じたCSS（custom elementの`display`、サイドバーの横並び、`.conversation-container`や`user-query`の708px、入力欄の660pxなど）が効かず、Geminiの全体に効くCSSだけで描画される。テストは、この属性がないときだけ、幅の経路にある部品をblockにし、サイドバーを横に並べ、`input-container`を`position: relative`にする最小限のCSSを補う。属性を保ったスナップショットでは補わない。
-  - 補ったときの会話の列の幅は「画面幅 - サイドバー288px（閉じた状態は52px）」になる。吹き出しの標準の幅はGeminiの部品のCSSで決まるため、補ったときは比べない。
+- 単体テスト（`tests/sites/gemini/*.test.ts`、`fake-dom.ts`の模擬DOMを使う）: 寸法の計算、本文の親、会話画面の検出とfail closed、入力欄と枠、計画、差分書き込みと撤去、html要素への書き込み、`GeminiLayout`と共通ライフサイクルの結線（監視の張り外し、素早いON/OFF、DOM変更とリサイズ、SPA遷移、非表示、例外）、CSSがprefixと目印だけを使うこと。
+- E2E（`tests/e2e/gemini/*.spec.ts`、fixtureは`tests/e2e/gemini/fixtures/`）: 拡張を読み込んだChromiumで、本文の各ブロック・コード・表・画像・数式・ボタン欄・入力欄がキャンバスと同じ左端と幅になること、Userの吹き出しの位置と幅、画面幅によるcompact/wideの切り替えと境界での静止、サイドバー開閉、ページ全体の横スクロールなしとブロック内スクロール、popupからのOFFで元のDOMへ戻ることとON、素早いON/OFF、ストリーミング相当の追加、再描画とclass書き換え、SPA遷移（新規チャットの入力欄を含む）、会話画面でないページへの非適用、popupの状態表示。
+- 実DOMのスナップショットのE2E（`tests/e2e/gemini/snapshot.spec.ts`、手元専用）: 環境変数`UIC_SNAPSHOT_DIR`に`uic-snap-gemini-conversation-ng.html`の置き場所を渡したときだけ動き、なければskipする。`UIC_SNAPSHOT_DIR=<置き場所> npx playwright test tests/e2e/gemini`で実行する。スナップショットは、Angularが部品ごとのCSSを当てるための属性（`_nghost-…`、`_ngcontent-…`）を残して保存したもので、属性がなければskipする。これを`https://gemini.google.com/app/…`として返し、1456px、1820px、1920px、2560px、1100px、900px（サイドバーを閉じた52pxの状態）で、本文の各ブロック、表の枠と表、見出し欄とボタン欄、入力欄の左端と幅がキャンバスと一致すること、Userの吹き出しの右端と幅、横スクロールがないこと、compactでOFFと同じ表示になること、OFFで元のDOMへ戻ることを実測する。1920pxのON/OFFのスクリーンショットをテストの出力先（`test-results/`）へ保存する。
 
 ## 手動確認（実機）
 
@@ -216,13 +219,12 @@ Gemini更新後に表示が効かない場合は、まず`gemini-selectors.ts`�
 
 | 項目 | 結果 | 観測結果 |
 |---|---|---|
-| 通常の長文回答が本文幅（1200〜1400px）で表示される | NOT RUN | |
-| 見出し・箇条書きが本文幅で左端がそろう | NOT RUN | |
+| 通常の長文回答がキャンバス幅（最大1680px）で表示される | NOT RUN | |
+| 見出し・段落・箇条書き・コード・表・入力欄の左端と右端がそろう | NOT RUN | |
 | 長いコードブロックがキャンバス幅で、ブロック内で横スクロールする | NOT RUN | |
 | 列数の多い表がキャンバス幅で、ブロック内で横スクロールする | NOT RUN | |
 | 画像・グラフがキャンバス幅に収まる | NOT RUN | |
 | ブロック数式がキャンバス幅で表示される | NOT RUN | |
-| 段落内の引用チップやアイコンで段落がwideにならない | NOT RUN | |
 | 思考過程（Show thinking）を開いたときの表示が崩れない | NOT RUN | |
 | Userの吹き出しが標準の幅のままキャンバスの右端に寄る | NOT RUN | |
 | 入力欄の左端と幅が本文とそろう | NOT RUN | |
@@ -242,7 +244,7 @@ Gemini更新後に表示が効かない場合は、まず`gemini-selectors.ts`�
 | サイドバーを開いた1456px幅で、会話の列の幅がサイドバーを除いた幅（`chat-window`の幅）で計算される | NOT RUN | |
 | 背景タブで開いた会話を前面にしたとき、本文・入力欄・吹き出しに目印が付き直す | NOT RUN | |
 | 新規チャットで最初の質問を送った直後（入力欄が下へ移るアニメーションの間と後）に、入力欄が本文の左端とそろう | NOT RUN | |
-| 応答の下のボタン欄（評価、コピーなど）の位置が不自然でない（Geminiの708px幅の中央寄せのまま残る） | NOT RUN | |
+| 応答の下のボタン欄（評価、コピーなど）が本文の左端にそろう | NOT RUN | |
 | 設定、Gem管理、Gem編集（プレビュー欄を含む）、共有リンクの画面へ誤適用しない | NOT RUN | |
 
 ### 失敗時に記録すること
