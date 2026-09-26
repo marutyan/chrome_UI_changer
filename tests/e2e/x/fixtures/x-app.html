@@ -79,6 +79,8 @@
   const nextId = () => `id__fixture${++idCounter}`;
   const reactRoot = document.getElementById("react-root");
   const state = { navRenderDelayMs: 0, cellCount: 0, sidebarForcedHidden: false, lastLayoutKey: "" };
+  // ?layout=flat で開いたとき、包み要素を置かず主カラムとサイドバーをmain直下に並べる（包み要素のない構造への備え）。
+  const flatLayout = new URLSearchParams(location.search).get("layout") === "flat";
 
   // --- ツイート内部の部品 ---
 
@@ -363,8 +365,10 @@
   function appMarkup(route) {
     const outerPx = mainOuterWidth(route);
     return `<div class="css-175oi2r r-13awgt0 r-12vffkv"><div class="css-175oi2r r-18u37iz r-13qz1uu r-417010" data-fixture="app-row" style="min-height: 100%;">${header(columnWidths().navPx)}
-        <main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-1habvwh"><div class="css-175oi2r r-16y2uox r-1wbh5a2" data-fixture="main-outer" style="width: ${outerPx}px;">
-          <div class="css-175oi2r r-kemksi r-18u37iz r-1wtj0ep" data-fixture="main-row" style="width: ${outerPx}px;">${mainRowMarkup(route)}</div></div></main></div>
+        ${flatLayout
+          ? `<main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-18u37iz" data-fixture="main-row">${mainRowMarkup(route)}</main></div>`
+          : `<main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-1habvwh"><div class="css-175oi2r r-16y2uox r-1wbh5a2" data-fixture="main-outer" style="width: ${outerPx}px;">
+          <div class="css-175oi2r r-kemksi r-18u37iz r-1wtj0ep" data-fixture="main-row" style="width: ${outerPx}px;">${mainRowMarkup(route)}</div></div></main></div>`}
         <div id="layers" class="r-layer-host">${layerMarkup(location.pathname)}</div></div>`;
   }
 
@@ -376,8 +380,11 @@
     if (row === null) return;
     const route = routeOf(location.pathname);
     const outer = `${mainOuterWidth(route)}px`;
-    if (q('[data-fixture="main-outer"]').style.width !== outer) q('[data-fixture="main-outer"]').style.width = outer;
-    if (row.style.width !== outer) row.style.width = outer;
+    const mainOuter = q('[data-fixture="main-outer"]');
+    if (mainOuter !== null) {
+      if (mainOuter.style.width !== outer) mainOuter.style.width = outer;
+      if (row.style.width !== outer) row.style.width = outer;
+    }
 
     if (route === "messages") {
       if (q('[data-fixture="dm-list"]') === null) row.innerHTML = messagesContent();

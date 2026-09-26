@@ -117,14 +117,11 @@ namespace UiChanger.X {
       this.updateMode(roots);
     }
 
-    // リサイズ後の再計測。対象画面がない間は何もしない（対象画面の出現はDOM変更の監視が拾う）。
+    // リサイズ後の再計測。タグ付けもやり直す: Xは画面幅の区切りで包み要素などのclass属性を書き直すことがあり、
+    // 付けたclassが消えても、包み要素の規則はclassにしか当たらないため。対象画面がない間は何もしない（出現はDOM変更の監視が拾う）。
     private remeasureFromDom(): void {
-      if (this.mode === null) {
-        return;
-      }
-      const roots = findLayoutRoots(this.environment.root);
-      if (roots !== null) {
-        this.updateMode(roots);
+      if (this.mode !== null) {
+        this.refresh();
       }
     }
 
