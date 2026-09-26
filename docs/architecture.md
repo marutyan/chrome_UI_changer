@@ -114,7 +114,7 @@ content scriptの起動順は次のとおり。
 - E2E: `tests/e2e/`。`tests/e2e/helpers/`の共有helperを使う。
   - `extension-test.ts`: `dist/`を読み込んだChromiumを`launchPersistentContext`で起動する`test`。拡張IDは`dist/`の絶対パスから計算する（Chromeが展開済み拡張のIDを決める方法と同じ）。service workerを持たないため、Playwrightからは他の方法でIDを得られない。
   - `site-fixtures.ts`: `page.route`相当の`context.route`で実サイトのURLへローカルのHTMLを返し、それ以外のhttp(s)には404を返す。実サイトへは通信しない。
-  - `popup-page.ts`: popupを開き、行、スイッチ、フッター、保存値を操作する。`currentTab`を渡すと、そのタブを前面にしてからpopupを読み込み、本番と同じ`tabs.query`でそのタブを「現在タブ」にする。
+  - `popup-page.ts`: popupを開き、行、スイッチ、フッター、保存値を操作する。開いたサイトのタブでcontent scriptが応答するまで待つ（`waitForSiteContentScript`）。`currentTab`を渡すと、そのタブを前面にしてからpopupを読み込み、本番と同じ`tabs.query`でそのタブを「現在タブ」にする。
 
 ## サイト別の文書
 
