@@ -18,7 +18,8 @@
 | `src/core/messages.ts` | popupとcontent scriptの間のメッセージ型、作成、検証 |
 | `src/core/status-responder.ts` | content script側で状態問い合わせへ応答するlistenerの登録 |
 | `src/core/dom-watchers.ts` | 3サイト共通の監視部品（rAFでの間引き、MutationObserverとResizeObserverの張り外し） |
-| `src/core/content-bootstrap.ts` | content scriptの合成ルート。storage、ライフサイクル、応答listenerを結線する |
+| `src/core/extension-context.ts` | 拡張の再読み込み・更新で取り残されたcontent scriptを検出する`ExtensionContextWatcher` |
+| `src/core/content-bootstrap.ts` | content scriptの合成ルート。storage、ライフサイクル、応答listener、拡張との接続確認を結線する |
 | `src/sites/<id>/` | サイト固有のレイアウト実装、入口`index.ts`、`content.css` |
 | `src/popup/popup-status.ts` | 現在タブの応答から表示内容を決める純関数 |
 | `src/popup/popup-view.ts` | popupのDOMの取得と描画 |
@@ -47,8 +48,9 @@ content scriptの起動順は次のとおり。
 
 1. `index.ts`が`startSiteContentScript(siteId, layout)`を呼ぶ
 2. 状態問い合わせのlistenerを先に登録する
-3. `SiteLifecycle.start()`が設定の購読を始め、保存値を読む
-4. ONなら`layout.enable()`を呼ぶ。以後は変更通知ごとに状態が変わるときだけ`enable`または`disable`を呼ぶ
+3. 拡張との接続確認（`ExtensionContextWatcher`）を始める
+4. `SiteLifecycle.start()`が設定の購読を始め、保存値を読む
+5. ONなら`layout.enable()`を呼ぶ。以後は変更通知ごとに状態が変わるときだけ`enable`または`disable`を呼ぶ
 
 ## 失敗時の動作
 
@@ -56,6 +58,15 @@ content scriptの起動順は次のとおり。
 - `enable()`が例外を投げた場合は記録し、付与途中の変更を残さないよう`disable()`を呼ぶ。次にONへ変わったときに再び`enable()`を試す。
 - 読み込み中に変更通知が届いた場合は、変更通知の値を正とし、古い読み込み結果を使わない。
 - popupは不正な応答を「対象外」と同じに扱う。
+
+## 拡張の再読み込み・更新
+
+拡張を再読み込み・更新すると、開いたままのタブの古いcontent scriptは拡張との接続を失う。設定の変更通知もpopupの問い合わせも届かなくなり、Chromeは新しいcontent scriptを既存のタブへ入れない。popupはそのタブを「This tab is not a supported site」と表示する。
+
+- 古いcontent scriptは`ExtensionContextWatcher`で接続切れを検出し、`SiteLifecycle.stop()`で購読を外して`layout.disable()`を呼ぶ。ページは再読み込みなしで標準表示へ戻り、popupの「対象外」表示と一致する。以後は何もしない。
+- 接続切れは`chrome.runtime.id`が`undefined`になることで判定する。拡張の再読み込みはページへイベントを送らないため、ページのイベント（`visibilitychange`、`focus`、`pageshow`）のたびと、2秒ごと（`EXTENSION_CONTEXT_CHECK_INTERVAL_MS`）に確かめる。確認はプロパティを1回読むだけで、background service workerや権限は使わない。
+- 接続が切れた後は購読解除のchrome API呼び出しが失敗しうるため、`stop()`は失敗を記録して標準表示へ戻す処理を続ける。
+- 再び横長レイアウトにするには、対象タブを再読み込みして新しいcontent scriptを入れる。
 
 ## サイト実装の契約
 
