@@ -2,71 +2,39 @@
  * ChatGPT用のCSS。manifestにより対象ページへ常に注入されるため、
  * すべての規則を html[data-uic-chatgpt-layout="wide"] の下に置き、OFF、compact、会話画面以外では何も効かないようにする。
  * class名とCSS変数名は src/sites/chatgpt/layout-names.ts と同じものを使い、一致は単体テストで確かめる。
- * :where() で詳細度を0にし、!important でChatGPTの幅指定だけを上書きする。
+ * :where() で詳細度を0にし、!important でChatGPTの指定だけを上書きする。
+ *
+ * ChatGPTは会話列と入力欄の外枠でそれぞれ --thread-content-max-width を宣言し、列の最大幅をその値と左右paddingの和にしている。
+ * 両方の値を本文幅へ置き換えると、本文、userの吹き出し、操作ボタン、入力欄が同じ中央の列にそろう。
+ * 列の中央寄せ、padding、吹き出しの右寄せはChatGPTの規則のまま残る。
  */
 
-/* 1ターン分の外枠は幅の上限を外す。 */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-turn) {
-  width: 100% !important;
-  max-width: none !important;
+/* 会話列と入力欄の外枠の内側を本文幅にする。 */
+html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-thread, .uic-chatgpt-composer-frame) {
+  --thread-content-max-width: var(--uic-chatgpt-text-width) !important;
 }
 
-/* 発言とComposerの外枠は、左右に余白を残した会話キャンバス幅で中央に置く。 */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-turn-frame, .uic-chatgpt-composer-frame) {
-  box-sizing: border-box;
-  width: min(calc(100% - 2 * var(--uic-chatgpt-gutter)), var(--uic-chatgpt-canvas-width)) !important;
-  max-width: var(--uic-chatgpt-canvas-width) !important;
-  margin-inline: auto !important;
-}
-
-/* 外枠から発言、外枠からComposerまでの中間要素は、ChatGPTの幅の上限を外して外枠いっぱいに広げる。 */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-width-path, .uic-chatgpt-composer-path) {
-  width: 100% !important;
-  max-width: none !important;
-}
-
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-assistant-message, .uic-chatgpt-content-root) {
-  box-sizing: border-box;
-  width: 100% !important;
-  max-width: var(--uic-chatgpt-canvas-width) !important;
-  margin-inline: 0 auto !important;
-}
-
-/* 本文とComposerは同じ幅の上限で中央に置き、左端と幅をそろえる。 */
-html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-text-block, .uic-chatgpt-composer) {
-  box-sizing: border-box;
-  width: min(100%, var(--uic-chatgpt-text-width)) !important;
-  max-width: var(--uic-chatgpt-text-width) !important;
-  margin-inline: auto !important;
-}
-
-/* 横長ブロックは会話キャンバスいっぱいに広げ、はみ出す分はブロックの中でスクロールさせる。 */
+/*
+ * 横長ブロックは本文の列から左右へ同じだけはみ出させ、列と同じ中心で会話キャンバス幅まで広げる。
+ * 100cqiはChatGPTが会話列の外側に置くコンテナの幅で、右側のパネルなどで会話の領域が狭いときもその外へ出さない。
+ * コードは幅いっぱい、表は内容の幅（ChatGPTの指定）になり、どちらも会話キャンバスの左端から始まる。
+ * overflowは指定しない。指定するとコードブロックの見出しのstickyがブロックの中で止まる。
+ */
 html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-wide-block) {
   box-sizing: border-box;
-  width: 100% !important;
-  max-width: var(--uic-chatgpt-canvas-width) !important;
-  margin-inline: 0 !important;
-  overflow-x: auto;
+  max-width: min(var(--uic-chatgpt-canvas-width), 100cqi) !important;
+  margin-inline: calc((100% - min(var(--uic-chatgpt-canvas-width), 100cqi)) / 2) !important;
 }
 
+/* 画像と動画は会話キャンバスに収まるよう縮める。 */
 html[data-uic-chatgpt-layout="wide"]
-  :where(
-    .uic-chatgpt-wide-block pre,
-    .uic-chatgpt-wide-block table,
-    .uic-chatgpt-wide-block [role="table"],
-    .uic-chatgpt-wide-block .katex-display
-  ) {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-html[data-uic-chatgpt-layout="wide"]
-  :where(
-    .uic-chatgpt-wide-block img,
-    .uic-chatgpt-wide-block figure,
-    .uic-chatgpt-wide-block svg,
-    .uic-chatgpt-wide-block canvas
-  ) {
+  :where(.uic-chatgpt-wide-block img, .uic-chatgpt-wide-block video, .uic-chatgpt-wide-block canvas) {
   max-width: 100%;
   height: auto;
+}
+
+/* 長いブロック数式は数式の中で横にスクロールさせる。 */
+html[data-uic-chatgpt-layout="wide"] :where(.uic-chatgpt-wide-block .katex-display) {
+  max-width: 100%;
+  overflow-x: auto;
 }

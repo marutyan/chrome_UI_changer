@@ -87,7 +87,7 @@ export async function pageHorizontalOverflow(page: Page): Promise<Record<string,
       document: overflow(document.documentElement),
       body: overflow(document.body),
       main: overflow(document.querySelector("main")),
-      scrollRoot: overflow(document.querySelector('[data-testid="conversation-scroll-root"]')),
+      scrollRoot: overflow(document.querySelector(".thread-scroll-container")),
     };
   });
 }

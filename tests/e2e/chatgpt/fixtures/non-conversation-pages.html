@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   会話画面ではないChatGPTの画面（GPT一覧、ライブラリ、ログイン）を模したfixture。
-  どの画面もmainを持つが、発言（[data-message-author-role]）もComposer（form[data-type="unified-composer"]、#prompt-textarea）も持たない。
+  どの画面もmainを持つが、ターン（[data-turn-key]）も会話画面の入力欄（form[data-composer-placement="thread"][data-chatgpt-composer]）も持たない。
   1つのHTMLをURLごとに返し、末尾のscriptがパスに応じて中身を選ぶ。content scriptより先に実行される。
 -->
 <html lang="ja" class="dark" style="color-scheme: dark;">

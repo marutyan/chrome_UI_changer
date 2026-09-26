@@ -15,9 +15,9 @@ namespace ChatGptClassTaggerTests {
     const element = h("div", { class: "mx-auto flex" });
     const tagger = new ClassTagger();
 
-    tagger.apply(plan([element, ["uic-chatgpt-turn", "uic-chatgpt-turn-frame"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-thread", "uic-chatgpt-composer-frame"]]));
 
-    assert.equal(element.getAttribute("class"), "mx-auto flex uic-chatgpt-turn uic-chatgpt-turn-frame");
+    assert.equal(element.getAttribute("class"), "mx-auto flex uic-chatgpt-thread uic-chatgpt-composer-frame");
     assert.equal(tagger.taggedElementCount(), 1);
   });
 
@@ -30,28 +30,30 @@ namespace ChatGptClassTaggerTests {
       setAttribute(name, value);
     };
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-text-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
     const once = serialize(element);
     const writesAfterFirstApply = writes;
 
-    tagger.apply(plan([element, ["uic-chatgpt-text-block"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
 
     assert.equal(serialize(element), once);
     assert.equal(writes, writesAfterFirstApply);
   });
 
   test("apply removes classes that are no longer planned", () => {
-    // 新規チャットでは外枠がcomposer-parentになり、最初の送信後に#thread-bottom-containerへ移る。
-    // 移行元は付け足すだけだったため、会話全体を含むcomposer-parentにcomposer-frameが残り、会話全体が本文幅へ縮んでいた。
-    const composerParent = h("div", { role: "presentation", class: "composer-parent" });
-    const bottomContainer = h("div", { id: "thread-bottom-container" });
+    // ストリーミング中に段落だった要素がコードブロックを含まなくなった場合や、SPA遷移で外枠が作り直された場合に、古い印を残さない。
+    // 移行元は付け足すだけだったため、使われなくなった要素に印が残り、幅が変わったままになっていた。
+    const oldFrame = h("div", { "data-pip-obstacle": "thread-footer", class: "mx-auto w-full" });
+    const block = h("div", {});
+    const newFrame = h("div", { "data-pip-obstacle": "thread-footer" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([composerParent, ["uic-chatgpt-composer-frame"]], [bottomContainer, ["uic-chatgpt-composer-path"]]));
+    tagger.apply(plan([oldFrame, ["uic-chatgpt-composer-frame"]], [block, ["uic-chatgpt-wide-block"]]));
 
-    tagger.apply(plan([bottomContainer, ["uic-chatgpt-composer-frame"]]));
+    tagger.apply(plan([newFrame, ["uic-chatgpt-composer-frame"]]));
 
-    assert.equal(composerParent.getAttribute("class"), "composer-parent");
-    assert.equal(bottomContainer.getAttribute("class"), "uic-chatgpt-composer-frame");
+    assert.equal(oldFrame.getAttribute("class"), "mx-auto w-full");
+    assert.equal(block.hasAttribute("class"), false);
+    assert.equal(newFrame.getAttribute("class"), "uic-chatgpt-composer-frame");
     assert.equal(tagger.taggedElementCount(), 1);
   });
 
@@ -64,8 +66,8 @@ namespace ChatGptClassTaggerTests {
     const tagger = new ClassTagger();
     tagger.apply(
       plan(
-        [withoutClass, ["uic-chatgpt-text-block"]],
-        [irregular, ["uic-chatgpt-width-path"]],
+        [withoutClass, ["uic-chatgpt-wide-block"]],
+        [irregular, ["uic-chatgpt-thread"]],
         [empty, ["uic-chatgpt-wide-block"]],
       ),
     );
@@ -80,33 +82,33 @@ namespace ChatGptClassTaggerTests {
   });
 
   test("clear keeps class changes the page made while the layout was active", () => {
-    const element = h("div", { class: "markdown result-streaming" });
+    const element = h("div", { class: "relative w-full streaming" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-content-root"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
     // ページが回答の完了時にclassを書き換えた状態を再現する。
-    element.setAttribute("class", "markdown uic-chatgpt-content-root");
+    element.setAttribute("class", "relative w-full uic-chatgpt-wide-block");
 
     tagger.clear();
 
-    assert.equal(element.getAttribute("class"), "markdown");
+    assert.equal(element.getAttribute("class"), "relative w-full");
   });
 
   test("apply puts back classes that the page overwrote", () => {
-    const element = h("div", { class: "markdown" });
+    const element = h("div", { class: "relative" });
     const tagger = new ClassTagger();
-    tagger.apply(plan([element, ["uic-chatgpt-content-root"]]));
-    element.setAttribute("class", "markdown prose");
+    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
+    element.setAttribute("class", "relative w-full");
 
-    tagger.apply(plan([element, ["uic-chatgpt-content-root"]]));
+    tagger.apply(plan([element, ["uic-chatgpt-wide-block"]]));
 
-    assert.equal(element.getAttribute("class"), "markdown prose uic-chatgpt-content-root");
+    assert.equal(element.getAttribute("class"), "relative w-full uic-chatgpt-wide-block");
   });
 
   test("clear also cleans elements that were removed from the document", () => {
     const detached = h("p");
     h("div", {}, detached);
     const tagger = new ClassTagger();
-    tagger.apply(plan([detached, ["uic-chatgpt-text-block"]]));
+    tagger.apply(plan([detached, ["uic-chatgpt-wide-block"]]));
     detached.remove();
 
     tagger.clear();

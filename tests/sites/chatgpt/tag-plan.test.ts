@@ -1,7 +1,7 @@
 namespace ChatGptTagPlanTests {
   const test = require("node:test");
   const assert = require("node:assert/strict");
-  const { h, asElement, serialize, createConversationDocument, createTurn } = ChatGptTestDom;
+  const { h, asElement, serialize, createConversationDocument, createNewChatDocument, createTurn } = ChatGptTestDom;
   const { planLayoutTags } = UiChanger.ChatGpt;
 
   // 付与計画を「要素 → 付けるclass名の並び」の読みやすい形にする。
@@ -9,97 +9,69 @@ namespace ChatGptTagPlanTests {
     return [...(plan.get(asElement(element)) ?? [])].sort();
   }
 
-  test("plans turn, content and composer classes without touching the user bubble", () => {
-    const markdown = h("div", { class: "markdown prose" });
-    const paragraph = h("p", {}, h("button", { class: "citation" }, h("svg")));
-    const codeWrapper = h("div", {}, h("pre"));
-    markdown.append(paragraph, codeWrapper);
-    const assistant = createTurn("assistant", 2, markdown);
-    const bubble = h("div", { class: "user-message-bubble-color max-w-[var(--user-chat-width,70%)]" });
-    const user = createTurn("user", 1, bubble);
+  // 実画面と同じ入れ子のコードブロックを作る。
+  function codeBlock(): ChatGptTestDom.FakeElement {
+    return h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("div", { class: "overflow-auto" }, h("code"))));
+  }
+
+  test("plans the column, the composer frame and only the wide blocks of assistant answers", () => {
+    const paragraph = h("p", {}, h("span", { "data-markdown-copy": "", class: "inline-markdown" }));
+    const heading = h("h2");
+    const code = codeBlock();
+    const table = h("div", { "data-markdown-table": "true", "data-wide-block": "" }, h("div", {}, h("table")));
+    const math = h("span", { "data-math-display": "true" }, h("span", { class: "katex-display" }));
+    const assistant = createTurn("assistant", 2, paragraph, heading, code, table, math);
+    const user = createTurn("user", 1, h("div", { dir: "auto" }));
     const parts = createConversationDocument(user.turn, assistant.turn);
 
     const plan = planLayoutTags(asElement(parts.main));
 
-    assert.deepEqual(classesOf(plan, assistant.turn), ["uic-chatgpt-turn"]);
-    assert.deepEqual(classesOf(plan, assistant.frame), ["uic-chatgpt-turn-frame"]);
-    assert.deepEqual(classesOf(plan, assistant.messages), ["uic-chatgpt-width-path"]);
-    assert.deepEqual(classesOf(plan, assistant.column), ["uic-chatgpt-width-path"]);
-    assert.deepEqual(classesOf(plan, assistant.message), ["uic-chatgpt-assistant-message"]);
-    assert.deepEqual(classesOf(plan, markdown), ["uic-chatgpt-content-root"]);
-    assert.deepEqual(classesOf(plan, paragraph), ["uic-chatgpt-text-block"]);
-    assert.deepEqual(classesOf(plan, codeWrapper), ["uic-chatgpt-wide-block"]);
-
-    assert.deepEqual(classesOf(plan, user.turn), ["uic-chatgpt-turn"]);
-    assert.deepEqual(classesOf(plan, user.frame), ["uic-chatgpt-turn-frame"]);
-    assert.deepEqual(classesOf(plan, user.messages), ["uic-chatgpt-width-path"]);
-    assert.deepEqual(classesOf(plan, user.message), []);
-    assert.deepEqual(classesOf(plan, bubble), []);
-
-    const composerPath = [...parts.bottomContainer.querySelectorAll("div")];
-    assert.deepEqual(classesOf(plan, parts.composer), ["uic-chatgpt-composer"]);
-    assert.deepEqual(classesOf(plan, parts.bottomContainer), ["uic-chatgpt-composer-frame"]);
-    // #thread-bottom、余白のdiv、幅の上限のdiv、formの親の4つ。composer内のdivは含まない。
-    for (const element of composerPath.slice(0, 4)) {
-      assert.deepEqual(classesOf(plan, element), ["uic-chatgpt-composer-path"]);
+    assert.deepEqual(classesOf(plan, parts.column), ["uic-chatgpt-thread"]);
+    assert.deepEqual(classesOf(plan, parts.composerFrame), ["uic-chatgpt-composer-frame"]);
+    for (const wide of [code, table, math]) {
+      assert.deepEqual(classesOf(plan, wide), ["uic-chatgpt-wide-block"]);
     }
-    for (const element of parts.composer.querySelectorAll("div")) {
-      assert.deepEqual(classesOf(plan, element), []);
+    // 計画に入るのは会話列、外枠、横長ブロック3つだけ。段落、見出し、ターン、吹き出し、入力欄には印を付けない。
+    assert.equal(plan.size, 5);
+    for (const untouched of [paragraph, heading, assistant.turn, assistant.content, user.turn, user.content, parts.composer, parts.main]) {
+      assert.deepEqual(classesOf(plan, untouched), []);
     }
-    assert.deepEqual(classesOf(plan, parts.main), []);
   });
 
   test("planning reads the DOM without changing it", () => {
-    const parts = createConversationDocument(createTurn("assistant", 1, h("div", { class: "markdown" }, h("p"))).turn);
+    const parts = createConversationDocument(createTurn("assistant", 1, h("p"), codeBlock()).turn);
     const before = serialize(parts.html);
     planLayoutTags(asElement(parts.main));
     assert.equal(serialize(parts.html), before);
   });
 
-  test("a message placed directly under its turn does not tag main, body or html", () => {
-    // 移行元はこの形でturnからhtmlまでの全祖先にwidth-pathを付け、main以上の幅を100%に固定していた。
-    const message = h("div", { "data-message-author-role": "assistant" }, h("div", { class: "markdown" }, h("p")));
-    const turn = h("article", { "data-testid": "conversation-turn-1" }, message);
-    const main = h("main", {}, turn);
-    const body = h("body", {}, main);
-    const html = h("html", {}, body);
+  test("assistant answers outside the conversation column are not classified", () => {
+    // 会話列の外（mainの中の別パネルなど）にある本文の入れ物は、会話キャンバスへ広げない。
+    const outsideCode = codeBlock();
+    const parts = createConversationDocument(createTurn("assistant", 1, h("p")).turn);
+    parts.main.append(h("aside", {}, h("div", { "data-markdown-text-style": "assistant-message" }, outsideCode)));
 
-    const plan = planLayoutTags(asElement(main));
+    const plan = planLayoutTags(asElement(parts.main));
 
-    assert.deepEqual(classesOf(plan, turn), ["uic-chatgpt-turn"]);
-    assert.deepEqual(classesOf(plan, message), ["uic-chatgpt-assistant-message", "uic-chatgpt-turn-frame"]);
-    for (const element of [main, body, html]) {
-      assert.deepEqual(classesOf(plan, element), []);
-    }
+    assert.deepEqual(classesOf(plan, outsideCode), []);
   });
 
-  test("a composer placed directly under main is left untouched", () => {
-    // 移行元はmain自身をcomposer-frameにし、mainの幅が本文幅へ縮んでいた。
-    const composer = h("form", { "data-type": "unified-composer" });
+  test("a conversation that is still loading plans the column and the composer frame", () => {
+    const parts = createConversationDocument();
+    const plan = planLayoutTags(asElement(parts.main));
+    assert.deepEqual(classesOf(plan, parts.column), ["uic-chatgpt-thread"]);
+    assert.deepEqual(classesOf(plan, parts.composerFrame), ["uic-chatgpt-composer-frame"]);
+  });
+
+  test("a composer without its footer frame is left untouched", () => {
+    const composer = h("form", { "data-composer-placement": "thread", "data-chatgpt-composer": "" });
     const main = h("main", {}, composer);
     h("html", {}, h("body", {}, main));
 
-    const plan = planLayoutTags(asElement(main));
-
-    assert.equal(plan.size, 0);
+    assert.equal(planLayoutTags(asElement(main)).size, 0);
   });
 
-  test("messages whose closest turn is outside main are skipped", () => {
-    const message = h("div", { "data-message-author-role": "assistant" }, h("div", { class: "markdown" }, h("p")));
-    const main = h("main", {}, h("div", {}, message));
-    const outerArticle = h("article", {}, main);
-    h("html", {}, h("body", {}, outerArticle));
-
-    const plan = planLayoutTags(asElement(main));
-
-    assert.equal(plan.size, 0);
-  });
-
-  test("a new chat plans only the composer", () => {
-    const parts = createConversationDocument();
-    const plan = planLayoutTags(asElement(parts.main));
-    assert.deepEqual(classesOf(plan, parts.composer), ["uic-chatgpt-composer"]);
-    assert.deepEqual(classesOf(plan, parts.bottomContainer.parentElement!), ["uic-chatgpt-composer-frame"]);
-    assert.deepEqual(classesOf(plan, parts.bottomContainer), ["uic-chatgpt-composer-path"]);
+  test("the new chat home screen plans nothing", () => {
+    assert.equal(planLayoutTags(asElement(createNewChatDocument().main)).size, 0);
   });
 }

@@ -52,26 +52,21 @@ namespace ChatGptContentCssTests {
 
   test("content.css uses exactly the class names that the tagger can add", () => {
     const cssClasses = uniqueSorted([...readContentCss().matchAll(/\.(uic-chatgpt-[\w-]+)/g)].map((match) => match[1]!));
-    const expected = [
-      "uic-chatgpt-assistant-message",
-      "uic-chatgpt-composer",
-      "uic-chatgpt-composer-frame",
-      "uic-chatgpt-composer-path",
-      "uic-chatgpt-content-root",
-      "uic-chatgpt-text-block",
-      "uic-chatgpt-turn",
-      "uic-chatgpt-turn-frame",
-      "uic-chatgpt-wide-block",
-      "uic-chatgpt-width-path",
-    ];
+    const expected = ["uic-chatgpt-composer-frame", "uic-chatgpt-thread", "uic-chatgpt-wide-block"];
     assert.deepEqual(cssClasses, expected);
     assert.deepEqual(uniqueSorted(Object.values(LAYOUT_CLASSES)), expected);
   });
 
   test("content.css reads exactly the CSS variables that the style writer sets", () => {
     const cssVariables = uniqueSorted([...readContentCss().matchAll(/var\((--uic-chatgpt-[\w-]+)\)/g)].map((match) => match[1]!));
-    const expected = ["--uic-chatgpt-canvas-width", "--uic-chatgpt-gutter", "--uic-chatgpt-text-width"];
+    const expected = ["--uic-chatgpt-canvas-width", "--uic-chatgpt-text-width"];
     assert.deepEqual(cssVariables, expected);
     assert.deepEqual(uniqueSorted(Object.values(LAYOUT_CSS_VARIABLES)), expected);
+  });
+
+  test("the only ChatGPT variable that content.css overrides is the column width", () => {
+    // ChatGPTの幅は--thread-content-max-widthから決まる。ほかの変数を書き換えると、会話列以外の画面にも影響が広がる。
+    const declared = uniqueSorted([...readContentCss().matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]!));
+    assert.deepEqual(declared, ["--thread-content-max-width"]);
   });
 }

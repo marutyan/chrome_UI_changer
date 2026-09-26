@@ -1,10 +1,15 @@
 <!doctype html>
 <!--
-  ChatGPTの会話画面を模したfixture。2025〜2026年のchatgpt.comのDOM構造（main#main、article[data-testid^="conversation-turn-"]、
-  [data-message-author-role]、.markdown、form[data-type="unified-composer"]、#thread-bottom-container）を入れ子の深さまで再現し、
-  幅に効くTailwindのclassだけを下の<style>で再現する。
+  ChatGPTの会話画面を模したfixture。2026年9月の実DOMで確認した構造を、属性と入れ子の順まで手で再現する。
+  - 会話列: [data-thread-user-message-navigation-content]。ターン [data-turn-key] を並べる。
+  - assistant本文: [data-markdown-text-style="assistant-message"]。直下に段落、コード（[data-markdown-copy][data-theme]）、
+    表（[data-markdown-table][data-wide-block]）、ブロック数式（[data-math-display="true"]）が並ぶ。
+  - userの吹き出し: [data-user-message-bubble]。
+  - 入力欄: [data-pip-obstacle="thread-footer"] の中の form[data-composer-placement="thread"][data-chatgpt-composer]。
+  下の<style>には、ChatGPTが幅を決めるCSS変数（--thread-content-max-widthなど）と、幅に効く最小限の規則だけを手で書く。
+  class名はChatGPTのTailwindの書き方に合わせるが、ビルドごとに変わるhash付きのclassは使わない。
   - https://chatgpt.com/c/... では会話を表示する。
-  - https://chatgpt.com/ では末尾のscriptが会話を空にし、新規チャット画面にする。
+  - https://chatgpt.com/ では末尾のscriptがmainの中身を新規チャット画面へ入れ替え、会話は#conversation-mainへ退避する。
   - <template>はSPA遷移のE2Eで差し込む画面。querySelectorの対象外なので、読み込み時の判定には影響しない。
   headless Chromiumはscrollbarを表示しないため、寸法はscrollbar幅0として決まる。
 -->
@@ -17,299 +22,331 @@
       *, ::before, ::after { box-sizing: border-box; border: 0 solid; }
       html, body { margin: 0; height: 100%; }
       body { font: 16px/1.5 system-ui, sans-serif; background: #212121; color: #ececec; overflow: hidden; }
-      p, h1, h2, h3, ul, ol, pre, blockquote, figure { margin: 0 0 16px; }
+      p, h1, h2, h3, ul, ol, blockquote { margin: 0 0 16px; }
       img, svg { display: block; }
       img { max-width: 100%; height: auto; }
       button { font: inherit; color: inherit; background: none; }
+      [hidden] { display: none; }
+      .contents { display: contents; }
+      .block { display: block; }
       .flex { display: flex; }
-      .hidden { display: none; }
       .flex-col { flex-direction: column; }
       .flex-1 { flex: 1 1 0%; }
-      .grow { flex-grow: 1; }
+      .min-h-full { min-height: 100%; }
       .shrink-0 { flex-shrink: 0; }
-      .basis-auto { flex-basis: auto; }
       .items-end { align-items: flex-end; }
-      .items-center { align-items: center; }
-      .justify-start { justify-content: flex-start; }
-      .justify-center { justify-content: center; }
-      .gap-1 { gap: 4px; }
+      .justify-end { justify-content: flex-end; }
+      .self-end { align-self: flex-end; }
       .gap-2 { gap: 8px; }
+      .gap-3 { gap: 12px; }
       .relative { position: relative; }
-      .sticky { position: sticky; }
+      .absolute { position: absolute; }
+      .sticky { position: sticky; top: 0; }
+      .inset-x-0 { left: 0; right: 0; }
       .bottom-0 { bottom: 0; }
-      .z-1 { z-index: 1; }
       .w-full { width: 100%; }
-      .w-fit { width: fit-content; }
-      .w-screen { width: 100vw; }
       .h-full { height: 100%; }
       .h-svh { height: 100svh; }
-      .min-h-0 { min-height: 0; }
       .min-w-0 { min-width: 0; }
-      .max-w-full { max-width: 100%; }
+      .min-h-0 { min-height: 0; }
       .mx-auto { margin-inline: auto; }
-      .my-auto { margin-block: auto; }
-      .pt-3 { padding-top: 12px; }
-      .p-4 { padding: 16px; }
-      .px-4 { padding-inline: 16px; }
-      .py-1\.5 { padding-block: 6px; }
+      .pb-40 { padding-bottom: 160px; }
+      .overflow-auto { overflow: auto; }
       .overflow-hidden { overflow: hidden; }
+      .overflow-clip { overflow: clip; }
+      .overflow-x-clip { overflow-x: clip; }
       .overflow-y-auto { overflow-y: auto; }
       .overflow-x-hidden { overflow-x: hidden; }
-      .overflow-visible\! { overflow: visible !important; }
       .whitespace-pre\! { white-space: pre !important; }
       .whitespace-pre-wrap { white-space: pre-wrap; }
-      .text-base { font-size: 16px; line-height: 24px; }
-      .text-sm { font-size: 14px; }
-      .text-xs { font-size: 12px; }
-      .rounded-2xl { border-radius: 16px; }
-      .rounded-\[18px\] { border-radius: 18px; }
-      .rounded-\[28px\] { border-radius: 28px; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-      /* ChatGPTが会話列の余白と幅の上限に使うCSS変数。実画面ではコンテナ幅に応じて16/24/64pxと40/48remに変わる。 */
-      #thread { --thread-content-margin: 24px; --thread-content-max-width: 48rem; }
-      .px-\(--thread-content-margin\) { padding-inline: var(--thread-content-margin); }
-      .max-w-\(--thread-content-max-width\) { max-width: var(--thread-content-max-width); }
-      .max-w-\[var\(--user-chat-width\,70\%\)\] { max-width: var(--user-chat-width, 70%); }
+      .size-20 { width: 80px; height: 80px; }
+      .rounded-2xl { border-radius: 22px; }
+      .px-toolbar { padding-inline: var(--padding-toolbar); }
       #stage-slideover-sidebar { width: var(--sidebar-width, 260px); background: #181818; }
-      .bg-token-sidebar-surface-primary { background: #181818; }
-      .user-message-bubble-color { background: #303030; }
+
+      /*
+       * ChatGPTが会話列の幅を決めるCSS変数。body で標準値を宣言し、アプリ本体の枠で応答幅を選び、
+       * 会話列と入力欄の外枠がそれぞれ --thread-content-max-width と --thread-body-max-width を宣言する。
+       * 領域が53.5rem（856px）より狭いと、ChatGPTは列を40remへ狭める。
+       */
+      body {
+        --padding-toolbar: 16px;
+        --thread-content-max-width: 48rem;
+        --thread-content-compact-max-width: 40rem;
+        --thread-content-expanded-max-width: var(--thread-content-max-width);
+        --thread-body-inline-padding: var(--padding-toolbar);
+      }
+      .main-content-frame { container: app-shell-main-content / inline-size; }
+      [class~="[--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)]"] {
+        --thread-content-responsive-max-width: var(--thread-content-expanded-max-width, inherit);
+      }
+      @container app-shell-main-content not (width >= 53.5rem) {
+        [class~="@max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]"] {
+          --thread-content-responsive-max-width: var(--thread-content-compact-max-width, inherit);
+        }
+      }
+      [class~="[--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)]"] {
+        --thread-content-max-width: var(--thread-content-responsive-max-width, inherit);
+      }
+      [class~="[--thread-body-max-width:calc(var(--thread-content-max-width)+var(--thread-body-inline-padding,0px)*2)]"] {
+        --thread-body-max-width: calc(var(--thread-content-max-width) + var(--thread-body-inline-padding, 0px) * 2);
+      }
+      [class~="max-w-(--thread-body-max-width)"] { max-width: var(--thread-body-max-width); }
+      [class~="max-w-(--thread-content-max-width)"] { max-width: var(--thread-content-max-width); }
+      .thread-content { container: thread-content / inline-size; }
+
+      /* userの吹き出し。上限は会話列の内側の70%で、ChatGPTはこの変数を吹き出し自身で宣言する。 */
+      .bubble { --user-chat-width: 70%; --thread-content-margin: 16px; padding: 10px var(--thread-content-margin); background: #303030; }
+      [class~="max-w-(--user-chat-width)"] { max-width: var(--user-chat-width); }
+
+      /* 表。ChatGPTは横長の表を内容の幅にし、会話列の右へはみ出してよい上限を与える。表の中だけ横にスクロールする。 */
+      .table-container { width: 100%; position: relative; }
+      .table-container[data-wide-block] { width: fit-content; max-width: max(100%, calc(50cqi + 50% - var(--padding-toolbar) - 24px)); }
+      .table-scroller { overflow-x: auto; }
+      .table-wrapper { width: fit-content; }
+      table { border-collapse: collapse; }
+      th, td { border-bottom: 1px solid #555; padding: 4px 8px; white-space: nowrap; }
+
+      /* ブロック数式。長い数式は数式の中だけ横にスクロールする。 */
+      [data-markdown-text-style] .katex-display { display: block; max-width: 100%; overflow: auto hidden; text-align: center; margin: 16px 0; }
+      .katex { white-space: nowrap; font-size: 1.21em; }
+
+      .code-surface { background: #2f2f2f; border-radius: 24px; }
       .composer-surface { background: #303030; border-radius: 28px; padding: 10px 12px; min-height: 56px; }
       .ProseMirror { outline: none; min-height: 24px; }
-      ._tableContainer_1rjym_1 { overflow-x: auto; }
-      .katex-display { display: block; overflow-x: auto; text-align: center; margin: 16px 0; }
-      .katex { white-space: nowrap; font-size: 1.21em; }
-      .markdown table { border-collapse: collapse; }
-      .markdown th, .markdown td { border: 1px solid #555; padding: 4px 8px; white-space: nowrap; }
-      .markdown blockquote { border-left: 2px solid #666; padding-left: 12px; }
+      blockquote { border-left: 2px solid #666; padding-left: 12px; }
     </style>
   </head>
-  <body class="antialiased">
-    <div class="flex h-svh w-screen flex-col">
-      <div class="relative z-0 flex min-h-0 w-full flex-1">
-        <div id="stage-slideover-sidebar" class="relative z-1 shrink-0 overflow-x-hidden bg-token-sidebar-surface-primary">
+  <body>
+    <div id="root">
+      <div class="flex h-svh w-full">
+        <div id="stage-slideover-sidebar" class="relative shrink-0 overflow-x-hidden">
           <nav class="flex h-full w-full flex-col" aria-label="Chat history">
-            <div class="flex items-center">
-              <button type="button" data-testid="close-sidebar-button" aria-label="Close sidebar">
-                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2" fill="none" stroke="currentColor"></rect></svg>
-              </button>
-            </div>
-            <a href="/" data-testid="create-new-chat-button">New chat</a>
-            <aside>
-              <h2 class="text-xs">Chats</h2>
-              <a href="/c/fixture-conversation">レイアウトの確認</a>
-              <a href="/c/fixture-second">別の会話</a>
-            </aside>
+            <a href="/">New chat</a>
+            <a href="/c/fixture-conversation">レイアウトの確認</a>
+            <a href="/c/fixture-second">別の会話</a>
           </nav>
         </div>
-        <div class="relative flex h-full max-w-full min-w-0 flex-1 flex-col overflow-hidden">
-          <div id="page-header" class="flex items-center">
-            <button type="button" data-testid="model-switcher-dropdown-button">ChatGPT 5</button>
-          </div>
-          <main id="main" class="relative h-full w-full flex-1 overflow-hidden" z-index="-1">
-            <div id="thread" class="group/thread flex h-full flex-col">
-              <div role="presentation" class="composer-parent flex h-full flex-col focus-visible:outline-0">
-                <div class="flex basis-auto flex-col grow overflow-hidden">
-                  <div class="relative h-full">
-                    <div class="flex h-full flex-col overflow-y-auto" data-testid="conversation-scroll-root">
-                      <div class="flex flex-col text-sm pb-25" id="conversation-turns">
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="u-1" data-testid="conversation-turn-1" data-scroll-anchor="false" data-turn="user">
-                          <h5 class="sr-only">あなた:</h5>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex  max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col " tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="user" data-message-id="m-user-1" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden items-end rtl:items-start">
-                                    <div class="user-message-bubble-color relative rounded-[18px] px-4 py-1.5 data-[multiline]:py-3 max-w-[var(--user-chat-width,70%)]">
-                                      <div class="whitespace-pre-wrap">横長ディスプレイで読みやすい表示にしたいです。</div>
+        <main class="relative flex min-w-0 flex-1 flex-col overflow-hidden" data-app-shell-main-surface="browser">
+          <div class="main-content-frame relative flex h-full min-h-0 min-w-0 flex-1">
+            <div class="relative flex min-h-0 min-w-0 flex-1 [--thread-content-responsive-max-width:var(--thread-content-expanded-max-width,inherit)] @max-thread-expanded/app-shell-main-content:[--thread-content-responsive-max-width:var(--thread-content-compact-max-width,inherit)]" data-app-shell-main-content-top-fade="visible">
+              <div class="relative h-full min-w-0 flex-1" data-request-input-activity-root="true">
+                <div class="thread-scroll-container h-full overflow-x-hidden overflow-y-auto" role="presentation">
+                  <div class="thread-content flex min-h-full shrink-0 flex-col overflow-x-clip">
+                    <div class="relative flex flex-1 shrink-0 flex-col [--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] [--thread-body-max-width:calc(var(--thread-content-max-width)+var(--thread-body-inline-padding,0px)*2)] mx-auto w-full max-w-(--thread-body-max-width) px-toolbar pb-40" data-mcp-app-portal-target="true" data-thread-user-message-navigation-content="true">
+                      <div class="flex min-h-full flex-1 flex-col" data-chatgpt-conversation-selection-target="true" data-thread-find-target="conversation">
+                        <div class="relative shrink-0">
+                          <div class="flex flex-col" id="conversation-turns">
+                            <div data-turn-key="t-1">
+                              <div class="flex flex-col" data-content-search-turn-key="t-1">
+                                <div class="contents"><div class="contents">
+                                  <div class="group flex flex-col">
+                                    <div class="flex flex-col gap-3">
+                                      <div class="block">
+                                        <h4 class="sr-only">あなた:</h4>
+                                        <div class="flex flex-col items-end gap-2" data-chatgpt-search-unit-key="t-1:0:user">
+                                          <div class="flex items-end justify-end gap-2 self-end" id="user-attachments">
+                                            <div class="size-20" role="button" tabindex="0" aria-label="添付画像"><img alt="" width="80" height="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='%23456'/%3E%3C/svg%3E" /></div>
+                                          </div>
+                                          <div class="w-full" data-content-search-unit-key="t-1:0:user">
+                                            <div class="flex w-full flex-col items-end justify-end">
+                                              <div class="bubble min-w-0 max-w-(--user-chat-width) rounded-2xl" data-user-message-bubble="true" id="user-bubble-1">
+                                                <div class="whitespace-pre-wrap" dir="auto">横長ディスプレイで読みやすい表示にしたいです。</div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div class="block">
+                                        <span hidden="" data-chatgpt-agent-turn-start=""></span>
+                                        <div data-content-search-unit-key="t-1:1:assistant">
+                                          <h4 class="sr-only" data-conversation-role="assistant" tabindex="-1">ChatGPT:</h4>
+                                          <div class="activity-header" id="activity-header">思考時間: 12 秒</div>
+                                          <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m-assistant-1">
+                                            <div dir="auto" data-markdown-text-style="assistant-message" id="answer-long">
+                                              <p data-markdown-han-text="true" dir="auto" id="long-paragraph">横長のディスプレイでは、ChatGPTの標準の本文幅だと左右に大きな余白が残ります。この段落は本文幅の確認に使う長い文章で、画面の幅に応じて一行の長さが変わることを確かめるために、十分な長さの文章を続けて書いています。横長レイアウトを有効にすると、段落、見出し、箇条書きは本文幅まで広がり、コードや表などの横長の要素は会話キャンバスの幅まで広がります。本文幅は画面が広いほど大きくなりますが、読みやすさを保つために上限を設けています。</p>
+                                              <h2 dir="auto" id="heading">見出しと箇条書き</h2>
+                                              <ul dir="auto" id="bullet-list">
+                                                <li>段落、見出し、箇条書きは本文幅で表示する</li>
+                                                <li>コード、表、画像、数式は会話キャンバス幅で表示する</li>
+                                                <li>入力欄は本文と同じ左端と幅にそろえる</li>
+                                              </ul>
+                                              <ol dir="auto">
+                                                <li>サイドバーを開閉しても追従する</li>
+                                                <li>ウィンドウ幅を変えても追従する</li>
+                                              </ol>
+                                              <p data-markdown-han-text="true" dir="auto" id="citation-paragraph">インラインの<span class="inline-markdown" data-markdown-copy="code" dir="ltr">code</span>や出典のアイコンでは全幅にしません。<span class="contents"><span data-search-result-target=""><a data-testid="chatgpt-citation" aria-label="出典" href="#"><img alt="" width="12" height="12" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'/%3E" /></a></span></span></p>
+                                              <blockquote dir="auto" id="quote"><p data-markdown-han-text="true" dir="auto">引用も本文として扱います。</p></blockquote>
+                                              <hr />
+                                              <p data-markdown-han-text="true" dir="auto">以上が基本の方針です。</p>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
                                     </div>
+                                    <div class="turn-action-controls flex min-w-0 max-w-(--thread-content-max-width)" id="turn-actions-1"><button type="button" aria-label="Copy"><svg width="16" height="16" aria-hidden="true"><rect width="12" height="12"></rect></svg></button></div>
                                   </div>
-                                </div>
-                              </div>
-                              <div class="flex justify-end"><button type="button" aria-label="Edit message"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle></svg></button></div>
-                            </div>
-                          </div>
-                        </article>
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="a-1" data-testid="conversation-turn-2" data-scroll-anchor="false" data-turn="assistant">
-                          <h6 class="sr-only">ChatGPT:</h6>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col agent-turn" tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="assistant" data-message-id="m-assistant-1" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal" data-message-model-slug="gpt-5">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden first:pt-[3px]">
-                                    <div class="thinking-header"><button type="button">思考時間: 12 秒</button></div>
-                                    <div class="markdown prose dark:prose-invert w-full break-words dark markdown-new-styling" id="answer-long">
-                                      <p id="long-paragraph">横長のディスプレイでは、ChatGPTの標準の本文幅だと左右に大きな余白が残ります。この段落は本文幅の確認に使う長い文章で、画面の幅に応じて一行の長さが変わることを確かめるために、十分な長さの文章を続けて書いています。横長レイアウトを有効にすると、段落、見出し、箇条書きは本文幅まで広がり、コードや表などの横長の要素は会話キャンバスの幅まで広がります。本文幅は画面が広いほど大きくなりますが、読みやすさを保つために上限を設けています。</p>
-                                      <h2>見出しと箇条書き</h2>
-                                      <ul>
-                                        <li>段落、見出し、箇条書きは本文幅で表示する</li>
-                                        <li>コード、表、画像、数式は会話キャンバス幅で表示する</li>
-                                        <li>入力欄は本文と同じ左端と幅にそろえる</li>
-                                      </ul>
-                                      <ol>
-                                        <li>サイドバーを開閉しても追従する</li>
-                                        <li>ウィンドウ幅を変えても追従する</li>
-                                      </ol>
-                                      <p id="citation-paragraph">出典を示すボタンのような段落内のアイコンでは全幅にしません。<button type="button" class="citation" aria-label="出典"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5"></circle></svg></button></p>
-                                      <blockquote><p>引用も本文として扱います。</p></blockquote>
-                                      <hr />
-                                      <p>以上が基本の方針です。</p>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                              <div class="flex min-h-[46px] justify-start"><button type="button" data-testid="copy-turn-action-button" aria-label="Copy"><svg width="16" height="16" aria-hidden="true"><rect width="12" height="12"></rect></svg></button></div>
-                            </div>
-                          </div>
-                        </article>
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="u-2" data-testid="conversation-turn-3" data-scroll-anchor="false" data-turn="user">
-                          <h5 class="sr-only">あなた:</h5>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col" tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="user" data-message-id="m-user-2" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden items-end rtl:items-start">
-                                    <div class="user-message-bubble-color relative rounded-[18px] px-4 py-1.5 data-[multiline]:py-3 max-w-[var(--user-chat-width,70%)]" data-multiline="">
-                                      <div class="whitespace-pre-wrap" id="long-user-message">長いコードと列の多い表を見せてください。ユーザーの発言は右寄せのまま、吹き出しの幅はChatGPTの標準の割合を保つことを確かめるため、この発言は複数行になる長さにしています。横長の画面でも吹き出しが読みやすい幅に収まるかを確認します。</div>
-                                    </div>
-                                  </div>
-                                </div>
+                                </div></div>
                               </div>
                             </div>
-                          </div>
-                        </article>
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="a-2" data-testid="conversation-turn-4" data-scroll-anchor="false" data-turn="assistant">
-                          <h6 class="sr-only">ChatGPT:</h6>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col agent-turn" tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="assistant" data-message-id="m-assistant-2" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal" data-message-model-slug="gpt-5">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden first:pt-[3px]">
-                                    <div class="markdown prose dark:prose-invert w-full break-words dark markdown-new-styling" id="answer-code">
-                                      <p>長いコードの例です。</p>
-                                      <pre class="overflow-visible!" id="code-block"><div class="contain-inline-size rounded-2xl relative bg-token-sidebar-surface-primary"><div class="flex items-center text-xs px-4">python</div><div class="sticky top-9"><div class="absolute end-0 bottom-0 flex h-9 items-center pe-2"><button type="button" aria-label="Copy">コピーする</button></div></div><div class="overflow-y-auto p-4" dir="ltr" id="code-scroller"><code class="whitespace-pre! language-python">def layout_metrics(main_width_px: float) -&gt; dict[str, float]:
+                            <div data-turn-key="t-2">
+                              <div class="flex flex-col" data-content-search-turn-key="t-2">
+                                <div class="contents"><div class="contents">
+                                  <div class="group flex flex-col">
+                                    <div class="flex flex-col gap-3">
+                                      <div class="block">
+                                        <h4 class="sr-only">あなた:</h4>
+                                        <div class="flex flex-col items-end gap-2" data-chatgpt-search-unit-key="t-2:0:user">
+                                          <div class="w-full" data-content-search-unit-key="t-2:0:user">
+                                            <div class="flex w-full flex-col items-end justify-end">
+                                              <div class="bubble min-w-0 max-w-(--user-chat-width) rounded-2xl" data-user-message-bubble="true" id="long-user-bubble">
+                                                <div class="whitespace-pre-wrap" dir="auto">長いコードと列の多い表を見せてください。ユーザーの発言は右寄せのまま、吹き出しの幅はChatGPTの標準の割合を保つことを確かめるため、この発言は複数行になる長さにしています。横長の画面でも吹き出しが読みやすい幅に収まるかを確認します。横長の画面でも吹き出しが読みやすい幅に収まるかを確認します。</div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div class="block">
+                                        <span hidden="" data-chatgpt-agent-turn-start=""></span>
+                                        <div data-content-search-unit-key="t-2:1:assistant">
+                                          <h4 class="sr-only" data-conversation-role="assistant" tabindex="-1">ChatGPT:</h4>
+                                          <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m-assistant-2">
+                                            <div dir="auto" data-markdown-text-style="assistant-message" id="answer-code">
+                                              <p data-markdown-han-text="true" dir="auto">長いコードの例です。</p>
+                                              <div>
+                                                <div class="code-surface relative w-full min-w-0 overflow-clip" data-markdown-copy="code" data-theme="dark" id="code-block">
+                                                  <div class="sticky flex" data-markdown-copy="header">python<button type="button" aria-label="Copy">コピーする</button></div>
+                                                  <div class="overflow-auto" dir="ltr" id="code-scroller"><code class="whitespace-pre! block">def layout_metrics(main_width_px: float) -&gt; dict[str, float]:
     gutter = min(max(main_width_px * 0.025, 16), 48)  # この行はとても長く、会話キャンバスの幅を超えるので、コードブロックの中で横にスクロールする必要がある。xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
     canvas = min(main_width_px - 2 * gutter, 1680)
-    return {"gutter": gutter, "canvas": canvas}</code></div></div></pre>
-                                      <p>列の多い表の例です。</p>
-                                      <div class="_tableContainer_1rjym_1" id="table-container"><div tabindex="-1" class="_tableWrapper_1rjym_13 group flex w-fit flex-col-reverse"><table class="w-fit min-w-(--thread-content-width)" data-start="1" data-end="2"><thead><tr><th>列1</th><th>列2</th><th>列3</th><th>列4</th><th>列5</th><th>列6</th><th>列7</th><th>列8</th><th>列9</th><th>列10</th><th>列11</th><th>列12</th><th>列13</th><th>列14</th></tr></thead><tbody><tr><td>とても長いセルの内容 A-1</td><td>とても長いセルの内容 A-2</td><td>とても長いセルの内容 A-3</td><td>とても長いセルの内容 A-4</td><td>とても長いセルの内容 A-5</td><td>とても長いセルの内容 A-6</td><td>とても長いセルの内容 A-7</td><td>とても長いセルの内容 A-8</td><td>とても長いセルの内容 A-9</td><td>とても長いセルの内容 A-10</td><td>とても長いセルの内容 A-11</td><td>とても長いセルの内容 A-12</td><td>とても長いセルの内容 A-13</td><td>とても長いセルの内容 A-14</td></tr><tr><td>B-1</td><td>B-2</td><td>B-3</td><td>B-4</td><td>B-5</td><td>B-6</td><td>B-7</td><td>B-8</td><td>B-9</td><td>B-10</td><td>B-11</td><td>B-12</td><td>B-13</td><td>B-14</td></tr></tbody></table></div></div>
-                                      <p>表の後の段落です。</p>
+    return {"gutter": gutter, "canvas": canvas}</code></div>
+                                                </div>
+                                              </div>
+                                              <p data-markdown-han-text="true" dir="auto">列の多い表の例です。</p>
+                                              <div class="table-container" data-markdown-table="true" data-wide-block="" tabindex="-1" id="table-container"><div class="table-scroller" id="table-scroller"><div class="table-wrapper"><table dir="auto"><thead><tr><th>列1</th><th>列2</th><th>列3</th><th>列4</th><th>列5</th><th>列6</th><th>列7</th><th>列8</th><th>列9</th><th>列10</th><th>列11</th><th>列12</th><th>列13</th><th>列14</th></tr></thead><tbody><tr><td>とても長いセルの内容 A-1</td><td>とても長いセルの内容 A-2</td><td>とても長いセルの内容 A-3</td><td>とても長いセルの内容 A-4</td><td>とても長いセルの内容 A-5</td><td>とても長いセルの内容 A-6</td><td>とても長いセルの内容 A-7</td><td>とても長いセルの内容 A-8</td><td>とても長いセルの内容 A-9</td><td>とても長いセルの内容 A-10</td><td>とても長いセルの内容 A-11</td><td>とても長いセルの内容 A-12</td><td>とても長いセルの内容 A-13</td><td>とても長いセルの内容 A-14</td></tr><tr><td>B-1</td><td>B-2</td><td>B-3</td><td>B-4</td><td>B-5</td><td>B-6</td><td>B-7</td><td>B-8</td><td>B-9</td><td>B-10</td><td>B-11</td><td>B-12</td><td>B-13</td><td>B-14</td></tr></tbody></table></div></div></div>
+                                              <p data-markdown-han-text="true" dir="auto">表の後の段落です。</p>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
+                                </div></div>
                               </div>
-                              <div class="flex min-h-[46px] justify-start"><button type="button" data-testid="copy-turn-action-button" aria-label="Copy"><svg width="16" height="16" aria-hidden="true"><rect width="12" height="12"></rect></svg></button></div>
                             </div>
-                          </div>
-                        </article>
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="u-3" data-testid="conversation-turn-5" data-scroll-anchor="false" data-turn="user">
-                          <h5 class="sr-only">あなた:</h5>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col" tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="user" data-message-id="m-user-3" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden items-end rtl:items-start">
-                                    <div class="user-message-bubble-color relative rounded-[18px] px-4 py-1.5 data-[multiline]:py-3 max-w-[var(--user-chat-width,70%)]">
-                                      <div class="whitespace-pre-wrap">画像と数式もお願いします。</div>
+                            <div data-turn-key="t-3">
+                              <div class="flex flex-col" data-content-search-turn-key="t-3">
+                                <div class="contents"><div class="contents">
+                                  <div class="group flex flex-col">
+                                    <div class="flex flex-col gap-3">
+                                      <div class="block">
+                                        <h4 class="sr-only">あなた:</h4>
+                                        <div class="flex flex-col items-end gap-2" data-chatgpt-search-unit-key="t-3:0:user">
+                                          <div class="w-full" data-content-search-unit-key="t-3:0:user">
+                                            <div class="flex w-full flex-col items-end justify-end">
+                                              <div class="bubble min-w-0 max-w-(--user-chat-width) rounded-2xl" data-user-message-bubble="true"><div class="whitespace-pre-wrap" dir="auto">画像と数式もお願いします。</div></div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div class="block">
+                                        <span hidden="" data-chatgpt-agent-turn-start=""></span>
+                                        <div data-content-search-unit-key="t-3:1:assistant">
+                                          <h4 class="sr-only" data-conversation-role="assistant" tabindex="-1">ChatGPT:</h4>
+                                          <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m-assistant-3">
+                                            <div dir="auto" data-markdown-text-style="assistant-message" id="answer-media">
+                                              <p data-markdown-han-text="true" dir="auto">グラフの画像です。</p>
+                                              <p data-markdown-han-text="true" dir="auto" id="image-paragraph"><img alt="売上の推移のグラフ" width="900" height="240" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='240'%3E%3Crect width='900' height='240' fill='%23345'/%3E%3Cpolyline points='0,200 150,160 300,170 450,90 600,110 750,40 900,60' fill='none' stroke='%23fc6' stroke-width='4'/%3E%3C/svg%3E" /></p>
+                                              <p data-markdown-han-text="true" dir="auto">ブロック数式です。<span data-math-display="false" data-math-source="x"><span class="katex">x</span></span>はインラインの数式です。</p>
+                                              <span class="block" data-math-display="true" data-math-source="L" id="display-math"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true">L = \frac{1}{N} \sum_{i=1}^{N} \left( y_i - \hat{y}_i \right)^2 + \lambda_1 \lVert w \rVert_1 + \lambda_2 \lVert w \rVert_2^2 + \lambda_3 \sum_{j} \max(0, 1 - m_j) + \lambda_4 \int_0^T \lVert \nabla f(x_t) \rVert^2 dt + \lambda_5 \sum_{k} \lVert \theta_k \rVert^2</span></span></span></span>
+                                              <p data-markdown-han-text="true" dir="auto">以上です。</p>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
+                                </div></div>
                               </div>
                             </div>
                           </div>
-                        </article>
-                        <article class="text-token-text-primary w-full focus:outline-none" tabindex="-1" dir="auto" data-turn-id="a-3" data-testid="conversation-turn-6" data-scroll-anchor="true" data-turn="assistant">
-                          <h6 class="sr-only">ChatGPT:</h6>
-                          <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-                            <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col agent-turn" tabindex="-1">
-                              <div class="flex max-w-full flex-col grow">
-                                <div data-message-author-role="assistant" data-message-id="m-assistant-3" dir="auto" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2 text-start break-words whitespace-normal" data-message-model-slug="gpt-5">
-                                  <div class="flex w-full flex-col gap-1 empty:hidden first:pt-[3px]">
-                                    <div class="markdown prose dark:prose-invert w-full break-words dark markdown-new-styling" id="answer-media">
-                                      <p>グラフの画像です。</p>
-                                      <p id="image-paragraph"><img alt="売上の推移のグラフ" width="900" height="240" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='240'%3E%3Crect width='900' height='240' fill='%23345'/%3E%3Cpolyline points='0,200 150,160 300,170 450,90 600,110 750,40 900,60' fill='none' stroke='%23fc6' stroke-width='4'/%3E%3C/svg%3E" /></p>
-                                      <figure id="chart-figure"><svg width="600" height="120" viewBox="0 0 600 120" role="img" aria-label="棒グラフ"><rect x="0" y="40" width="120" height="80" fill="#6a9"></rect><rect x="160" y="10" width="120" height="110" fill="#69c"></rect></svg><figcaption>図1 棒グラフ</figcaption></figure>
-                                      <p>ブロック数式です。</p>
-                                      <div class="math math-display" id="display-math"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true">L = \frac{1}{N} \sum_{i=1}^{N} \left( y_i - \hat{y}_i \right)^2 + \lambda_1 \lVert w \rVert_1 + \lambda_2 \lVert w \rVert_2^2 + \lambda_3 \sum_{j} \max(0, 1 - m_j) + \lambda_4 \int_0^T \lVert \nabla f(x_t) \rVert^2 dt</span></span></span></div>
-                                      <p>以上です。</p>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                              <div class="flex min-h-[46px] justify-start"><button type="button" data-testid="copy-turn-action-button" aria-label="Copy"><svg width="16" height="16" aria-hidden="true"><rect width="12" height="12"></rect></svg></button></div>
-                            </div>
-                          </div>
-                        </article>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div id="thread-bottom-container" class="sticky bottom-0 group/thread-bottom-container relative isolate z-10 w-full basis-auto content-fade flex flex-col">
-                  <div id="thread-bottom">
-                    <div class="text-base mx-auto px-(--thread-content-margin)">
-                      <div class="mx-auto max-w-(--thread-content-max-width) flex-1">
-                        <div class="flex justify-center empty:hidden"></div>
-                        <div class="max-xs:[--force-hide-label:none] relative z-1 flex h-full max-w-full flex-1 flex-col">
-                          <form class="w-full [view-transition-name:var(--vt-composer)]" data-type="unified-composer">
-                            <div class="hidden"><input type="file" multiple tabindex="-1" /></div>
-                            <div class="composer-surface" data-composer-surface="true">
-                              <div class="ProseMirror" id="prompt-textarea" contenteditable="true" translate="no" role="textbox" aria-label="ChatGPT とチャット"><p data-placeholder="質問してみましょう" class="placeholder"><br class="ProseMirror-trailingBreak" /></p></div>
-                              <div class="flex justify-end"><button type="button" data-testid="send-button" aria-label="Send prompt"><svg width="20" height="20" aria-hidden="true"><path d="M4 10h12"></path></svg></button></div>
-                            </div>
-                          </form>
                         </div>
                       </div>
                     </div>
-                    <div class="relative flex min-h-8 w-full items-center justify-center text-xs" id="disclaimer">ChatGPT の回答は必ずしも正しいとは限りません。</div>
+                  </div>
+                  <div class="absolute inset-x-0 bottom-0" data-thread-scroll-footer="true">
+                    <div class="relative flex flex-col [--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] [--thread-body-max-width:calc(var(--thread-content-max-width)+var(--thread-body-inline-padding,0px)*2)] mx-auto w-full max-w-(--thread-body-max-width) px-toolbar" data-pip-obstacle="thread-footer">
+                      <div class="contents" data-map-composer-conversation="fixture"><div class="contents"><div class="contents"><div class="contents"><div class="contents">
+                        <form class="relative flex flex-col" data-composer-placement="thread" data-chatgpt-composer="" data-thread-find-composer="true">
+                          <div class="relative w-full flex-col">
+                            <div class="composer-surface">
+                              <div class="ProseMirror" contenteditable="true" dir="auto" role="textbox" aria-label="ChatGPT とチャット"><p data-placeholder="ChatGPT に聞く"><br /></p></div>
+                              <div class="flex justify-end"><button type="button" aria-label="Send prompt"><svg width="20" height="20" aria-hidden="true"><path d="M4 10h12"></path></svg></button></div>
+                            </div>
+                          </div>
+                        </form>
+                      </div></div></div></div></div>
+                      <div id="disclaimer">ChatGPT の回答は必ずしも正しいとは限りません。</div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     </div>
 
     <!-- SPA遷移で別の会話へ移るときに#conversation-turnsへ差し込む内容。 -->
     <template id="second-conversation-turns">
-      <article class="text-token-text-primary w-full" tabindex="-1" dir="auto" data-testid="conversation-turn-1" data-turn="user">
-        <h5 class="sr-only">あなた:</h5>
-        <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-          <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col">
-            <div class="flex max-w-full flex-col grow">
-              <div data-message-author-role="user" data-message-id="m2-user-1" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2">
-                <div class="flex w-full flex-col gap-1 items-end">
-                  <div class="user-message-bubble-color relative rounded-[18px] px-4 py-1.5 max-w-[var(--user-chat-width,70%)]"><div class="whitespace-pre-wrap">別の会話です。</div></div>
+      <div data-turn-key="s-1">
+        <div class="flex flex-col" data-content-search-turn-key="s-1">
+          <div class="group flex flex-col">
+            <div class="flex flex-col gap-3">
+              <div class="block">
+                <h4 class="sr-only">あなた:</h4>
+                <div class="flex flex-col items-end gap-2" data-chatgpt-search-unit-key="s-1:0:user">
+                  <div class="w-full" data-content-search-unit-key="s-1:0:user">
+                    <div class="flex w-full flex-col items-end justify-end">
+                      <div class="bubble min-w-0 max-w-(--user-chat-width) rounded-2xl" data-user-message-bubble="true"><div class="whitespace-pre-wrap" dir="auto">別の会話です。</div></div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </article>
-      <article class="text-token-text-primary w-full" tabindex="-1" dir="auto" data-testid="conversation-turn-2" data-turn="assistant">
-        <h6 class="sr-only">ChatGPT:</h6>
-        <div class="text-base my-auto mx-auto pt-3 px-(--thread-content-margin)">
-          <div class="mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages relative w-full min-w-0 flex-col agent-turn">
-            <div class="flex max-w-full flex-col grow">
-              <div data-message-author-role="assistant" data-message-id="m2-assistant-1" class="min-h-8 text-message relative flex w-full flex-col items-end gap-2">
-                <div class="flex w-full flex-col gap-1">
-                  <div class="markdown prose w-full break-words" id="second-answer">
-                    <p id="second-paragraph">別の会話の本文です。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。</p>
-                    <pre class="overflow-visible!" id="second-code"><div class="contain-inline-size rounded-2xl relative"><div class="overflow-y-auto p-4" dir="ltr"><code class="whitespace-pre!">print("second conversation")</code></div></div></pre>
+              <div class="block">
+                <span hidden="" data-chatgpt-agent-turn-start=""></span>
+                <div data-content-search-unit-key="s-1:1:assistant">
+                  <h4 class="sr-only" data-conversation-role="assistant" tabindex="-1">ChatGPT:</h4>
+                  <div class="group flex min-w-0 flex-col" data-chatgpt-selection-message-id="m2-assistant-1">
+                    <div dir="auto" data-markdown-text-style="assistant-message" id="second-answer">
+                      <p data-markdown-han-text="true" dir="auto" id="second-paragraph">別の会話の本文です。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。遷移後の会話にも本文幅が適用されることを確かめます。</p>
+                      <div><div class="code-surface relative w-full min-w-0 overflow-clip" data-markdown-copy="code" data-theme="dark" id="second-code"><div class="overflow-auto" dir="ltr"><code class="whitespace-pre! block">print("second conversation")</code></div></div></div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </article>
+      </div>
     </template>
 
-    <!-- 新規チャット画面で会話の代わりに表示する見出し。 -->
-    <template id="new-chat-heading-template">
-      <div class="flex justify-center" id="new-chat-heading"><h1>どこから始めますか？</h1></div>
+    <!-- 新規チャット画面のmainの中身。入力欄はdata-composer-placement="home"で、会話列も下部の外枠もない。 -->
+    <template id="new-chat-main">
+      <div class="main-content-frame relative flex h-full min-h-0 min-w-0 flex-1">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col [--thread-content-max-width:42rem]" role="main" id="new-chat-home">
+          <h1 id="new-chat-heading">どこから始めますか？</h1>
+          <div class="mx-auto w-full" style="max-width: 42rem;">
+            <form class="relative flex flex-col" data-composer-placement="home" data-chatgpt-composer="" data-thread-find-composer="true" id="home-composer">
+              <div class="composer-surface"><div class="ProseMirror" contenteditable="true" dir="auto" role="textbox" aria-label="ChatGPT とチャット"><p data-placeholder="ChatGPT に聞く"><br /></p></div></div>
+            </form>
+          </div>
+        </div>
+      </div>
     </template>
 
-    <!-- SPA遷移でGPT一覧へ移るときにmainの中身と入れ替える内容。発言もComposerもない。 -->
+    <!-- SPA遷移でGPT一覧へ移るときにmainの中身と入れ替える内容。ターンも会話画面の入力欄もない。 -->
     <template id="gpts-main-content">
       <div class="flex h-full flex-col overflow-y-auto" id="gpts-page">
         <h1>GPT</h1>
@@ -333,10 +370,15 @@
     </template>
 
     <script>
-      // 新規チャット画面（パス"/"）では会話を空にし、見出しだけを表示する。content scriptより先に実行される。
+      // 新規チャット画面（パス"/"）では、mainの中身を新規チャット画面へ入れ替え、会話は#conversation-mainへ退避する。
+      // 最初の送信を再現するE2Eは、退避した会話をmainへ戻す。content scriptより先に実行される。
       if (location.pathname === "/") {
-        const heading = document.getElementById("new-chat-heading-template");
-        document.getElementById("conversation-turns").replaceChildren(heading.content.cloneNode(true));
+        const main = document.querySelector("main");
+        const stash = document.createElement("template");
+        stash.id = "conversation-main";
+        stash.content.append(...main.childNodes);
+        document.body.append(stash);
+        main.replaceChildren(document.getElementById("new-chat-main").content.cloneNode(true));
       }
     </script>
   </body>

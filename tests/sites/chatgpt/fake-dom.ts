@@ -340,60 +340,96 @@ namespace ChatGptTestDom {
     return fakeDocument as unknown as Document;
   }
 
-  // ChatGPTの会話画面の要素木を作るための部品。実画面と同じ入れ子の深さにする。
+  // ChatGPTの会話画面の要素木を作るための部品。2026年9月の実DOMと同じ属性と入れ子の順にする（display: contentsの段は省く）。
   export interface ConversationParts {
     readonly document: FakeDocument;
     readonly html: FakeElement;
     readonly main: FakeElement;
+    // ターンを並べる会話列（[data-thread-user-message-navigation-content]）。
+    readonly column: FakeElement;
+    // ターンを直接入れる要素。SPA遷移の再現で中身を入れ替える。
     readonly turns: FakeElement;
-    readonly bottomContainer: FakeElement;
+    // 入力欄を含む下部の外枠（[data-pip-obstacle="thread-footer"]）。
+    readonly composerFrame: FakeElement;
     readonly composer: FakeElement;
   }
 
-  // 1ターン分のarticleを作る。返り値のframeはturn直下の要素、messageは発言、bodyは発言の中身を入れる要素。
+  // 1ターン分の要素を作る。userならcontentを吹き出しの中へ、assistantなら本文の入れ物の直下へ入れる。
+  // 返り値のcontentはその入れ物（userは吹き出し、assistantは[data-markdown-text-style]の要素）。
   export function createTurn(
     role: "assistant" | "user",
     index: number,
     ...content: FakeElement[]
-  ): { turn: FakeElement; frame: FakeElement; messages: FakeElement; column: FakeElement; message: FakeElement } {
-    const message = h("div", { "data-message-author-role": role, class: "min-h-8 text-message flex w-full flex-col" },
-      h("div", { class: "flex w-full flex-col gap-1" }, ...content),
+  ): { turn: FakeElement; content: FakeElement } {
+    const unitKey = `turn-${index}:0:${role}`;
+    let contentElement: FakeElement;
+    let unit: FakeElement;
+    if (role === "user") {
+      contentElement = h("div", { "data-user-message-bubble": "true", class: "max-w-(--user-chat-width)" }, ...content);
+      unit = h("div", { class: "block" },
+        h("h4", { class: "sr-only" }),
+        h("div", { "data-chatgpt-search-unit-key": unitKey, class: "flex flex-col items-end" },
+          h("div", { "data-content-search-unit-key": unitKey, class: "w-full" },
+            h("div", { class: "flex w-full flex-col items-end" }, contentElement),
+          ),
+        ),
+      );
+    } else {
+      contentElement = h("div", { "data-markdown-text-style": "assistant-message", dir: "auto" }, ...content);
+      unit = h("div", { class: "block" },
+        h("span", { hidden: "", "data-chatgpt-agent-turn-start": "" }),
+        h("div", { "data-content-search-unit-key": unitKey },
+          h("h4", { "data-conversation-role": "assistant", class: "sr-only" }),
+          h("div", { "data-chatgpt-selection-message-id": `message-${index}`, class: "group flex min-w-0 flex-col" }, contentElement),
+        ),
+      );
+    }
+    const turn = h("div", { "data-turn-key": `turn-${index}` },
+      h("div", { "data-content-search-turn-key": `turn-${index}`, class: "flex flex-col" },
+        h("div", { class: "group flex flex-col" }, h("div", { class: "flex flex-col gap-3" }, unit)),
+      ),
     );
-    const column = h("div", { class: "flex max-w-full flex-col grow" }, message);
-    const messages = h("div", { class: "mx-auto flex max-w-(--thread-content-max-width) flex-1 group/turn-messages" }, column);
-    const frame = h("div", { class: "text-base my-auto mx-auto px-(--thread-content-margin)" }, messages);
-    const turn = h("article", { "data-testid": `conversation-turn-${index}`, "data-turn": role },
-      h("h5", { class: "sr-only" }),
-      frame,
-    );
-    return { turn, frame, messages, column, message };
+    return { turn, content: contentElement };
   }
 
   // 会話画面の骨組みを作る。turnsへcreateTurnの結果を入れて使う。
   export function createConversationDocument(...turns: FakeElement[]): ConversationParts {
-    const composer = h("form", { class: "w-full", "data-type": "unified-composer" },
-      h("div", { class: "composer-surface" }, h("div", { id: "prompt-textarea", contenteditable: "true" })),
+    const composer = h("form", { "data-composer-placement": "thread", "data-chatgpt-composer": "", class: "relative flex flex-col" },
+      h("div", { class: "relative w-full flex-col" }, h("div", { contenteditable: "true", role: "textbox", class: "ProseMirror" })),
     );
-    const bottomContainer = h("div", { id: "thread-bottom-container", class: "sticky bottom-0" },
-      h("div", { id: "thread-bottom" },
-        h("div", { class: "text-base mx-auto px-(--thread-content-margin)" },
-          h("div", { class: "mx-auto max-w-(--thread-content-max-width) flex-1" },
-            h("div", { class: "relative z-1 flex h-full max-w-full flex-1 flex-col" }, composer),
+    const composerFrame = h("div", { "data-pip-obstacle": "thread-footer", class: "mx-auto w-full max-w-(--thread-body-max-width) px-toolbar" },
+      h("div", { class: "contents" }, h("div", { class: "contents" }, composer)),
+    );
+    const turnList = h("div", { class: "flex flex-col" }, ...turns);
+    const column = h("div", { "data-thread-user-message-navigation-content": "true", class: "mx-auto w-full max-w-(--thread-body-max-width) px-toolbar" },
+      h("div", { "data-chatgpt-conversation-selection-target": "true", class: "flex flex-col" }, h("div", { class: "relative shrink-0" }, turnList)),
+    );
+    const main = h("main", { "data-app-shell-main-surface": "browser" },
+      h("div", { "data-app-shell-main-content-top-fade": "visible" },
+        h("div", { "data-request-input-activity-root": "true", class: "relative h-full" },
+          h("div", { role: "presentation", class: "thread-scroll-container overflow-y-auto" },
+            h("div", { class: "flex flex-col overflow-x-clip" }, column),
+            h("div", { "data-thread-scroll-footer": "true", class: "absolute inset-x-0 bottom-0" }, composerFrame),
           ),
         ),
       ),
     );
-    const turnList = h("div", { class: "flex flex-col text-sm" }, ...turns);
-    const main = h("main", { id: "main", class: "relative h-full w-full flex-1" },
-      h("div", { id: "thread" },
-        h("div", { role: "presentation", class: "composer-parent flex h-full flex-col" },
-          h("div", { class: "flex basis-auto flex-col grow" }, h("div", { class: "flex h-full flex-col overflow-y-auto" }, turnList)),
-          bottomContainer,
+    const html = h("html", { lang: "ja", class: "dark" }, h("head"), h("body", {}, h("div", { id: "root" }, h("nav", { "aria-label": "Chat history" }), main)));
+    return { document: new FakeDocument(html), html, main, column, turns: turnList, composerFrame, composer };
+  }
+
+  // 新規チャット画面の骨組みを作る。入力欄はdata-composer-placement="home"で、会話列も下部の外枠もない。
+  export function createNewChatDocument(): { document: FakeDocument; html: FakeElement; main: FakeElement } {
+    const main = h("main", { "data-app-shell-main-surface": "browser" },
+      h("div", { role: "main", class: "relative flex flex-col" },
+        h("h1", { class: "heading-xl" }),
+        h("form", { "data-composer-placement": "home", "data-chatgpt-composer": "", class: "relative flex flex-col" },
+          h("div", { contenteditable: "true", role: "textbox", class: "ProseMirror" }),
         ),
       ),
     );
-    const html = h("html", { lang: "ja", class: "dark" }, h("head"), h("body", {}, h("nav", { "aria-label": "Chat history" }), main));
-    return { document: new FakeDocument(html), html, main, turns: turnList, bottomContainer, composer };
+    const html = h("html", { lang: "ja" }, h("body", {}, h("div", { id: "root" }, main)));
+    return { document: new FakeDocument(html), html, main };
   }
 
   // requestAnimationFrameの偽物。予約されたcallbackを保持し、テストから1フレーム分だけ進める。

@@ -18,7 +18,7 @@ import type { Page } from "@playwright/test";
 
 // mainが1340px（ウィンドウ1600px、サイドバー260px）のときの本文と横長ブロックの位置と幅。
 const TEXT_AT_1600 = { left: 330, width: 1200 };
-const WIDE_AT_1600 = { left: 317.5, width: 1225 };
+const WIDE_AT_1600 = { left: 293.5, width: 1273 };
 
 // ページのconsoleエラーと未処理の例外を集める。content scriptの失敗もconsole.errorとして届く。
 function collectErrors(page: Page): string[] {
@@ -93,13 +93,14 @@ test("rapid ON/OFF switching settles on the last value without leftovers or erro
   await expectLayoutMode(page, "wide");
   await waitForFrames(page);
   expectBox(await measure(page, "#long-paragraph"), TEXT_AT_1600, "text after rapid switching");
-  // 監視が1つだけ動いていれば、追加したブロックが次のフレームで1回だけ分類される。
+  // 監視が1つだけ動いていれば、追加したコードブロックが次のフレームで1回だけ分類される。
   await page.evaluate(() => {
-    const paragraph = Object.assign(document.createElement("p"), { id: "after-rapid", textContent: "追加の段落" });
-    document.getElementById("answer-code")!.append(paragraph);
+    const code = Object.assign(document.createElement("div"), { id: "after-rapid" });
+    code.innerHTML = '<div data-markdown-copy="code" data-theme="dark"><code>added</code></div>';
+    document.getElementById("answer-code")!.append(code);
   });
   await waitForFrames(page);
-  expect(await page.locator("#after-rapid").getAttribute("class")).toBe("uic-chatgpt-text-block");
+  expect(await page.locator("#after-rapid").getAttribute("class")).toBe("uic-chatgpt-wide-block");
 
   await page.evaluate(() => document.getElementById("after-rapid")!.remove());
   await toggleRapidly(setup, 30, false);
@@ -109,7 +110,9 @@ test("rapid ON/OFF switching settles on the last value without leftovers or erro
   expect(await documentSnapshot(page)).toBe(original);
   // OFFの後は監視が止まっており、DOMが変わっても印は付かない。
   await page.evaluate(() => {
-    document.getElementById("answer-code")!.append(Object.assign(document.createElement("p"), { id: "after-off" }));
+    const code = Object.assign(document.createElement("div"), { id: "after-off" });
+    code.innerHTML = '<div data-markdown-copy="code" data-theme="dark"><code>added</code></div>';
+    document.getElementById("answer-code")!.append(code);
   });
   await waitForFrames(page, 3);
   expect(await extensionTraces(page)).toEqual([]);
@@ -129,7 +132,7 @@ test("SPA navigation follows conversations, leaves no marks on other pages, and 
   expectBox(await measure(page, "#second-paragraph"), TEXT_AT_1600, "second conversation text");
   expectBox(await measure(page, "#second-code"), WIDE_AT_1600, "second conversation code");
 
-  // GPT一覧へ移る。mainの中身が発言もComposerもない画面に替わる。
+  // GPT一覧へ移る。mainの中身がターンも会話画面の入力欄もない画面に替わる。
   await replaceWithTemplate(page, "main", "gpts-main-content", "/gpts");
   await expectLayoutMode(page, null);
   expect(await extensionTraces(page)).toEqual([]);
@@ -161,7 +164,7 @@ test("SPA navigation follows conversations, leaves no marks on other pages, and 
 
 test("pages without a conversation are left exactly as they are", async ({ context, extensionId }) => {
   const setup = await PopupPage.open(context, extensionId);
-  for (const url of [CHATGPT_URLS.gpts, CHATGPT_URLS.library, CHATGPT_URLS.login]) {
+  for (const url of [CHATGPT_URLS.newChat, CHATGPT_URLS.gpts, CHATGPT_URLS.library, CHATGPT_URLS.login]) {
     await setChatGptEnabled(setup, false);
     const page = await openChatGpt(context, url);
     const original = await documentSnapshot(page);
