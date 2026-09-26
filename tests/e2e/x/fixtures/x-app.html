@@ -1,0 +1,519 @@
+<!doctype html>
+<!--
+  X（x.com / twitter.com）のE2E用fixture。実際のXのDOM構造（React Native for Webの入れ子のdiv、
+  header[role=banner]、main[role=main]、primaryColumn、sidebarColumn、cellInnerDiv、ツイートのarticle、
+  写真・動画・カード・引用・アバター・連結線）を、2026年9月時点の移行元の観測に合わせて再現する。
+  本文、名前、画像は架空で、実在のアカウントや投稿を含まない。
+  Xと同じく画面幅に応じた列幅の切り替え（ナビ275px⇄88px、サイドバー350px⇄290px、1000px未満でサイドバーなし）と、
+  SPA遷移、無限スクロールによるセル追加をこのページ自身のscriptで行う。テストはwindow.fixtureAppを操作する。
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>X fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #e7e9ea; font: 15px/20px -apple-system, "Segoe UI", sans-serif; }
+  /* React Native for Webがすべてのviewへ付ける基本の指定 */
+  .css-175oi2r { align-items: stretch; border: 0 solid black; box-sizing: border-box; display: flex; flex-basis: auto;
+    flex-direction: column; flex-shrink: 0; list-style: none; margin: 0; min-height: 0; min-width: 0; padding: 0;
+    position: relative; text-decoration: none; z-index: 0; }
+  .css-146c3p1 { display: inline; margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: break-word; color: inherit; }
+  .css-9pa8cd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; z-index: -1; }
+  a { color: inherit; text-decoration: none; }
+  /* Xの原子的class（名前はdeployごとに変わる。拡張はこれらに依存してはならない） */
+  .r-13awgt0 { flex: 1 1 0%; }
+  .r-12vffkv { pointer-events: auto; }
+  .r-18u37iz { flex-direction: row; }
+  .r-13qz1uu { width: 100%; }
+  .r-417010 { z-index: 0; }
+  .r-16y2uox { flex-grow: 1; }
+  .r-obd0qt { align-items: flex-end; }
+  .r-1habvwh { align-items: flex-start; }
+  .r-1g40b8q { z-index: 3; }
+  .r-1wtj0ep { justify-content: space-between; }
+  .r-1ye8kvj { max-width: 600px; }
+  .r-1wbh5a2 { flex-shrink: 1; }
+  .r-1pi2tsx { height: 100%; }
+  .r-1awozwy { align-items: center; }
+  .r-1adg3ll { display: block; }
+  .r-u8s1d { position: absolute; }
+  .r-ipm5af { inset: 0; }
+  .r-1udh08x { overflow: hidden; }
+  .r-9aw3ui { align-items: flex-start; }
+  .r-kemksi { background-color: #000; }
+  .r-1kqtdi0 { border-color: #2f3336; }
+  .r-f8sm7e { border-left-width: 1px; border-right-width: 1px; }
+  .r-1867qdf { border-radius: 16px; }
+  .r-rs99b7 { border-width: 1px; }
+  .r-1igl3o0 { border-bottom-width: 1px; }
+  .r-qklmqi { border-bottom-color: #2f3336; }
+  .r-1s2bzr4 { margin-top: 12px; }
+  .r-1777fci { justify-content: center; }
+  .r-sdzlij { border-radius: 9999px; }
+  .r-nav-column { transition: width 0.2s ease-out; }
+  .r-nav-fixed { position: fixed; top: 0; height: 100%; padding: 0 8px; }
+  .r-nav-link { flex-direction: row; align-items: center; padding: 12px; font-size: 20px; }
+  .r-nav-icon { width: 26px; height: 26px; border-radius: 6px; background: #333; }
+  .r-nav-label { margin-left: 20px; margin-right: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-sticky { position: sticky; top: 0; z-index: 3; background: rgba(0,0,0,0.65); }
+  .r-tab { flex: 1 1 0%; align-items: center; padding: 16px; }
+  .r-pill-holder { position: sticky; top: 53px; z-index: 2; align-items: center; pointer-events: none; height: 0; overflow: visible; }
+  .r-pill { pointer-events: auto; flex-direction: row; background: #1d9bf0; color: #fff; border: 0; border-radius: 9999px; padding: 8px 16px; margin-top: 8px; }
+  .r-action-bar { max-width: 425px; flex-direction: row; justify-content: space-between; margin: 12px 0; }
+  .r-sidebar-inner { padding: 12px 0 64px 0; gap: 16px; }
+  .r-sidebar-box { border: 1px solid #2f3336; border-radius: 16px; padding: 12px 16px; min-height: 180px; }
+  .r-layer-mask { position: fixed; inset: 0; background: rgba(91,112,131,0.4); align-items: center; }
+  .r-visually-hidden { position: absolute; clip: rect(1px, 1px, 1px, 1px); width: 1px; height: 1px; overflow: hidden; }
+  #layers { position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+<div id="react-root" class="css-175oi2r r-13awgt0 r-12vffkv"></div>
+<script>
+(() => {
+  "use strict";
+
+  // 架空の小さな画像（外部通信をしないためdata URIにする）。
+  const IMAGE = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#446"/></svg>');
+  let idCounter = 0;
+  const nextId = () => `id__fixture${++idCounter}`;
+  const reactRoot = document.getElementById("react-root");
+  const state = { navRenderDelayMs: 0, cellCount: 0, sidebarForcedHidden: false, lastLayoutKey: "" };
+
+  // --- ツイート内部の部品 ---
+
+  // アバター。XはUserAvatar-Containerへ幅と高さをinlineで書き、中身を絶対配置で重ねる。
+  function avatar(handle, sizePx) {
+    return `<div class="css-175oi2r" data-testid="Tweet-User-Avatar"><div class="css-175oi2r r-1wbh5a2"><div class="css-175oi2r r-1wbh5a2">
+      <div class="css-175oi2r r-1adg3ll" data-testid="UserAvatar-Container-${handle}" style="width: ${sizePx}px; height: ${sizePx}px;">
+        <div class="r-1adg3ll r-13qz1uu" style="padding-bottom: 100%;"></div>
+        <div class="r-u8s1d r-ipm5af r-13qz1uu"><div class="css-175oi2r r-1adg3ll r-1pi2tsx r-13qz1uu r-u8s1d r-sdzlij r-1udh08x" style="background-color: #556;">
+          <img alt="" draggable="true" src="${IMAGE}" class="css-9pa8cd"></div></div>
+      </div></div></div></div>`;
+  }
+
+  function userName(name, handle) {
+    return `<div class="css-175oi2r"><div class="css-175oi2r r-18u37iz" data-testid="User-Name"><span>${name}</span>&nbsp;<span style="color:#71767b">@${handle} · 1h</span></div></div>`;
+  }
+
+  function tweetText(text) {
+    return `<div dir="auto" lang="en" class="css-146c3p1" data-testid="tweetText"><span>${text}</span></div>`;
+  }
+
+  // 写真。Xは計算した表示寸法（例: 382.5px x 510px）をinlineで書き、縮む包み（align-items: flex-start）で囲む。
+  function photo(handle, id, widthPx, heightPx) {
+    const labelId = nextId();
+    return `<div aria-labelledby="${labelId}" class="css-175oi2r r-9aw3ui r-1s2bzr4" id="${labelId}" data-fixture="media-photo-outer"><div class="css-175oi2r r-9aw3ui"><div class="css-175oi2r">
+      <div class="css-175oi2r r-1kqtdi0 r-rs99b7 r-1867qdf r-1udh08x" data-fixture="media-photo-frame">
+        <div class="css-175oi2r" data-fixture="media-photo-box" style="width: ${widthPx}px; height: ${heightPx}px;">
+          <a href="/${handle}/status/${id}/photo/1" role="link" class="css-175oi2r r-1pi2tsx r-13qz1uu">
+            <div class="css-175oi2r r-1pi2tsx r-1udh08x" aria-label="Image" data-testid="tweetPhoto">
+              <div class="css-175oi2r r-u8s1d r-ipm5af" style="background-image: url(&quot;${IMAGE}&quot;); background-size: cover;"></div>
+              <img alt="Image" draggable="true" src="${IMAGE}" class="css-9pa8cd">
+            </div>
+          </a>
+        </div>
+      </div></div></div></div>`;
+  }
+
+  // 動画。幅は本文列いっぱい、高さはpadding-bottomで16:9にする（Xの流動的な寸法）。
+  function video() {
+    return `<div class="css-175oi2r r-1s2bzr4"><div class="css-175oi2r r-1kqtdi0 r-rs99b7 r-1867qdf r-1udh08x">
+      <div class="css-175oi2r" data-testid="videoComponent"><div class="r-1adg3ll r-13qz1uu" style="padding-bottom: 56.25%;"></div>
+        <div class="css-175oi2r r-u8s1d r-ipm5af" data-testid="videoPlayer" style="background: #123;"><video muted playsinline style="width: 100%; height: 100%;"></video></div>
+      </div></div></div>`;
+  }
+
+  // リンクカード。画像はpadding-bottomで縦横比を保つ。
+  function card() {
+    return `<div class="css-175oi2r r-1s2bzr4"><div class="css-175oi2r r-1kqtdi0 r-rs99b7 r-1867qdf r-1udh08x" data-testid="card.wrapper">
+      <div class="css-175oi2r" data-testid="card.layoutLarge.media"><div class="r-1adg3ll r-13qz1uu" style="padding-bottom: 52.356%;"></div>
+        <div class="css-175oi2r r-u8s1d r-ipm5af" style="background: #234;"><img alt="" src="${IMAGE}" class="css-9pa8cd"></div></div>
+      <div class="css-175oi2r" data-testid="card.layoutLarge.detail" style="padding: 12px;"><span>example.com</span><span>A fixture link card</span></div>
+    </div></div>`;
+  }
+
+  // 引用ツイート。内側のアバターは24px。
+  function quote() {
+    return `<div class="css-175oi2r r-1s2bzr4"><div class="css-175oi2r r-1kqtdi0 r-rs99b7 r-1867qdf r-1udh08x" role="link" tabindex="0" data-fixture="quote">
+      <div class="css-175oi2r" style="padding: 12px;">
+        <div class="css-175oi2r r-18u37iz r-1awozwy">${avatar("quoted_user", 24)}<div class="css-175oi2r" style="margin-left: 4px;">${userName("Quoted", "quoted_user")}</div></div>
+        ${tweetText("Quoted post body in a nested frame.")}
+      </div></div></div>`;
+  }
+
+  function actionBar() {
+    return `<div aria-label="3 replies, 5 reposts, 20 likes" role="group" class="css-175oi2r r-action-bar" data-fixture="action-bar">
+      <div class="css-175oi2r" data-testid="reply">3</div><div class="css-175oi2r" data-testid="retweet">5</div>
+      <div class="css-175oi2r" data-testid="like">20</div><div class="css-175oi2r" data-testid="bookmark">·</div><div class="css-175oi2r">↑</div></div>`;
+  }
+
+  // ツイート1件。threadはスレッドの連結線（幅2px）をアバターの下へ描く。
+  function tweet({ handle, name, id, text, media = "", thread = false }) {
+    const labelId = nextId();
+    const threadLine = thread ? `<div class="css-175oi2r r-16y2uox" data-fixture="thread-line" style="width: 2px; margin-top: 4px; background-color: rgb(51, 54, 57);"></div>` : "";
+    return `<article aria-labelledby="${labelId}" role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" style="padding: 12px 16px 0 16px;">
+      <div class="css-175oi2r r-16y2uox r-1wbh5a2"><div class="css-175oi2r r-16y2uox r-1wbh5a2">
+        <div class="css-175oi2r"><div class="css-175oi2r r-18u37iz"><div class="css-175oi2r" style="flex-basis: 40px; margin-right: 8px;"></div></div></div>
+        <div class="css-175oi2r r-18u37iz" id="${labelId}">
+          <div class="css-175oi2r r-1awozwy" style="flex-basis: 40px; margin-right: 8px;" data-fixture="avatar-column">${avatar(handle, 40)}${threadLine}</div>
+          <div class="css-175oi2r r-1wbh5a2" style="flex-basis: 0px; flex-grow: 1; padding-bottom: 12px;" data-fixture="content-column">
+            ${userName(name, handle)}${tweetText(text)}${media}${actionBar()}
+          </div>
+        </div>
+      </div></div></article>`;
+  }
+
+  // タイムラインの1セル。Xの仮想リストと同じく絶対配置し、translateYで積む。
+  function cell(content) {
+    return `<div data-testid="cellInnerDiv" style="transform: translateY(0px); position: absolute; width: 100%;"><div class="css-175oi2r r-1igl3o0 r-qklmqi"><div class="css-175oi2r">${content}</div></div></div>`;
+  }
+
+  // 無限スクロールで順に出すツイート。写真、動画、カード、引用、スレッドを一通り含める。
+  function feedTweet(index) {
+    const handle = `fixture_user${index % 3}`;
+    const kinds = [
+      () => photo(handle, index, 382.5, 510),
+      () => video(),
+      () => card(),
+      () => quote(),
+      () => "",
+    ];
+    return tweet({
+      handle,
+      name: `Fixture ${index}`,
+      id: String(index),
+      text: `Fixture post number ${index}. This sentence is long enough to wrap when the column is narrow and to stay on one line when it is wide.`,
+      media: kinds[index % kinds.length](),
+      thread: index % 5 === 4,
+    });
+  }
+
+  function feedCells(count) {
+    let html = "";
+    for (let i = 0; i < count; i++) {
+      html += cell(feedTweet(state.cellCount++));
+    }
+    return html;
+  }
+
+  function timeline(label, cellsHtml) {
+    const headingId = nextId();
+    return `<section aria-labelledby="${headingId}" role="region" class="css-175oi2r">
+      <h1 dir="auto" role="heading" id="${headingId}" class="r-visually-hidden">${label}</h1>
+      <div aria-label="Timeline: ${label}" class="css-175oi2r"><div class="css-175oi2r" data-fixture="virtual-list" style="position: relative; min-height: 0px;">${cellsHtml}</div></div>
+    </section>`;
+  }
+
+  function stickyHeader(inner) {
+    return `<div class="css-175oi2r r-sticky" data-fixture="sticky-header">${inner}</div>`;
+  }
+
+  // --- 画面ごとの主カラムの中身 ---
+
+  const routes = {
+    home() {
+      return stickyHeader(`<div class="css-175oi2r r-18u37iz" role="tablist"><a class="css-175oi2r r-tab" role="tab" href="/home">For you</a><a class="css-175oi2r r-tab" role="tab" href="/home">Following</a></div>`)
+        + `<div class="css-175oi2r r-pill-holder"><button class="r-pill" type="button"><span data-testid="pillLabel">Show 5 posts</span></button></div>`
+        + `<div class="css-175oi2r" style="padding: 12px 16px;" data-fixture="inline-composer"><div class="css-175oi2r" data-testid="tweetTextarea_0" role="textbox" contenteditable="true" style="min-height: 28px;">What is happening?!</div><div class="css-175oi2r r-18u37iz" data-testid="toolBar" style="justify-content: space-between;"><span>media</span><button type="button">Post</button></div></div>`
+        + timeline("Your Home Timeline", feedCells(10));
+    },
+    status() {
+      return stickyHeader(`<div class="css-175oi2r" style="padding: 16px;"><h2>Post</h2></div>`)
+        + timeline("Conversation", cell(tweet({ handle: "fixture_user0", name: "Fixture Detail", id: "1", text: "The focused post of the detail page.", media: photo("fixture_user0", 1, 382.5, 510) })) + feedCells(4));
+    },
+    profile() {
+      return stickyHeader(`<div class="css-175oi2r" style="padding: 8px 16px;"><h2>Fixture User</h2><span>120 posts</span></div>`)
+        + `<div class="css-175oi2r"><a href="/fixture_user0/header_photo" class="css-175oi2r"><div class="r-1adg3ll r-13qz1uu" style="padding-bottom: 33.3333%;"></div><div class="css-175oi2r r-u8s1d r-ipm5af" style="background: #334;"></div></a>
+             <div class="css-175oi2r" style="padding: 12px 16px;" data-fixture="profile-avatar">${avatar("fixture_user0", 134)}</div>
+             <nav aria-label="Profile timelines" role="navigation" class="css-175oi2r r-18u37iz"><a class="css-175oi2r r-tab" role="tab" href="/fixture_user0">Posts</a><a class="css-175oi2r r-tab" role="tab" href="/fixture_user0/media">Media</a></nav></div>`
+        + timeline("Fixture User’s posts", feedCells(5));
+    },
+    search() {
+      return stickyHeader(`<form role="search" class="css-175oi2r" style="padding: 8px 16px;"><input data-testid="SearchBox_Search_Input" value="fixture" aria-label="Search query"></form>`)
+        + timeline("Search timeline", feedCells(5));
+    },
+    article() {
+      return stickyHeader(`<div class="css-175oi2r" style="padding: 16px;"><h2>Article</h2></div>`)
+        + `<div class="css-175oi2r" data-testid="twitter-article" style="padding: 16px;"><h1>Fixture article</h1>
+             <p>First paragraph of a long-form article written for the fixture.</p><div class="css-175oi2r"><p>Second block.</p></div></div>`;
+    },
+    settings() {
+      return stickyHeader(`<div class="css-175oi2r" style="padding: 16px;"><h2>Settings</h2></div>`)
+        + `<div class="css-175oi2r" role="tablist" data-fixture="settings-list"><a class="css-175oi2r" style="padding: 16px;" href="/settings/account">Your account</a><a class="css-175oi2r" style="padding: 16px;" href="/settings/privacy_and_safety">Privacy and safety</a></div>`;
+    },
+  };
+
+  // パスから画面の種類を決める。
+  function routeOf(pathname) {
+    if (pathname === "/i/flow/login") return "login";
+    if (pathname.startsWith("/messages")) return "messages";
+    if (pathname.startsWith("/settings")) return "settings";
+    if (pathname === "/search") return "search";
+    if (pathname === "/compose/post") return "home";
+    if (/^\/[^/]+\/status\/\d+/.test(pathname)) return "status";
+    if (/^\/[^/]+\/article\/\d+/.test(pathname)) return "article";
+    if (pathname === "/home" || pathname === "/") return "home";
+    return "profile";
+  }
+
+  // --- アプリの骨格 ---
+
+  function navItems(iconOnly) {
+    const items = [["Home", "/home", "AppTabBar_Home_Link"], ["Explore", "/explore", "AppTabBar_Explore_Link"], ["Notifications", "/notifications", "AppTabBar_Notifications_Link"],
+      ["Messages", "/messages", "AppTabBar_DirectMessage_Link"], ["Creator Studio", "/i/creator-studio", "AppTabBar_More_Menu"], ["Profile", "/fixture_user0", "AppTabBar_Profile_Link"]];
+    return items.map(([label, href, testId]) => `<a href="${href}" data-testid="${testId}" role="link" class="css-175oi2r r-nav-link"><div class="css-175oi2r r-nav-icon"></div>${iconOnly ? "" : `<div dir="ltr" class="css-146c3p1 r-nav-label"><span>${label}</span></div>`}</a>`).join("")
+      + `<a href="/compose/post" data-testid="SideNav_NewTweet_Button" role="link" class="css-175oi2r r-sdzlij" style="margin-top: 16px; padding: 12px; background: #eff3f4; color: #0f1419; align-items: center;">${iconOnly ? "+" : "Post"}</a>`;
+  }
+
+  function header(navPx) {
+    const iconOnly = navPx < 275;
+    return `<header role="banner" class="css-175oi2r r-1g40b8q r-obd0qt r-16y2uox">
+      <div class="css-175oi2r r-nav-column" data-fixture="nav-column" style="width: ${navPx}px;">
+        <div class="css-175oi2r r-nav-fixed" data-fixture="nav-fixed" style="width: ${navPx}px;">
+          <div class="css-175oi2r"><h1 role="heading" style="margin: 8px 12px;"><a href="/home" aria-label="X" role="link">X</a></h1>
+          <nav aria-label="Primary" role="navigation" class="css-175oi2r" data-fixture="nav" data-icon-only="${iconOnly}">${navItems(iconOnly)}</nav></div>
+        </div>
+      </div></header>`;
+  }
+
+  function sidebar(widthPx) {
+    return `<div data-testid="sidebarColumn" class="css-175oi2r" data-fixture="sidebar" style="width: ${widthPx}px; margin-right: 10px;">
+      <div class="css-175oi2r r-sidebar-inner">
+        <form role="search" class="css-175oi2r r-sdzlij" style="border: 1px solid #2f3336; padding: 10px 16px;"><input data-testid="SearchBox_Search_Input" aria-label="Search query" placeholder="Search"></form>
+        <div class="css-175oi2r r-sidebar-box" aria-label="Timeline: Trending now"><h2>What’s happening</h2><div data-testid="trend">Fixture trend</div></div>
+        <div class="css-175oi2r r-sidebar-box"><h2>Who to follow</h2>${avatar("suggested_user", 40)}</div>
+      </div></div>`;
+  }
+
+  // ログイン前の画面（主カラムもheaderもない）。
+  function loginPage() {
+    return `<div class="css-175oi2r r-13awgt0"><main role="main" class="css-175oi2r r-16y2uox">
+        <div class="css-175oi2r r-18u37iz r-16y2uox" data-fixture="login-landing" style="min-height: 600px;">
+          <div class="css-175oi2r r-16y2uox r-1777fci r-1awozwy" style="flex-basis: 0px;"><div class="css-175oi2r" style="width: 300px; height: 300px; background: #222;"></div></div>
+          <div class="css-175oi2r r-16y2uox" style="flex-basis: 0px; padding: 16px; max-width: 760px;"><h1>Happening now</h1><h2>Join today.</h2></div>
+        </div></main>
+      <div id="layers" class="r-layer-host"><div class="css-175oi2r r-layer-mask"><div role="dialog" aria-modal="true" aria-labelledby="modal-header" class="css-175oi2r" data-fixture="login-dialog" style="width: 600px; min-height: 400px; margin-top: 5vh; background: #000; border-radius: 16px; padding: 32px 80px;">
+        <h1 id="modal-header">Sign in to X</h1><input autocomplete="username" name="text" aria-label="Phone, email, or username"></div></div></div></div>`;
+  }
+
+  // DM（主カラムもサイドバーもなく、会話一覧と会話の2つのsectionを並べる）。
+  function messagesContent() {
+    return `<section role="region" aria-label="Section navigation" class="css-175oi2r r-1kqtdi0 r-f8sm7e" data-fixture="dm-list" style="width: 390px;"><h2>Messages</h2>${avatar("dm_user", 40)}</section>
+      <section role="region" aria-label="Section details" class="css-175oi2r r-1kqtdi0" data-fixture="dm-detail" style="width: 600px; border-right-width: 1px;"><h2>Select a message</h2></section>`;
+  }
+
+  function settingsDetail() {
+    return `<section role="region" aria-label="Section details" class="css-175oi2r r-1kqtdi0" data-fixture="settings-detail" style="width: 600px; border-right-width: 1px;"><h2>Your account</h2><p>Account settings for the fixture.</p></section>`;
+  }
+
+  // 投稿作成のモーダル。
+  function composeLayer() {
+    return `<div class="css-175oi2r r-layer-mask"><div role="dialog" aria-modal="true" aria-labelledby="modal-header" class="css-175oi2r" data-fixture="compose-dialog" style="width: 600px; margin-top: 5vh; background: #000; border-radius: 16px; padding: 16px;">
+      <span id="modal-header" class="r-visually-hidden">Post</span>
+      <div class="css-175oi2r r-18u37iz">${avatar("fixture_user0", 40)}<div class="css-175oi2r r-16y2uox" style="margin-left: 8px;"><div class="css-175oi2r" data-testid="tweetTextarea_0" role="textbox" contenteditable="true" style="min-height: 96px;">What is happening?!</div></div></div>
+      <div class="css-175oi2r r-18u37iz" data-testid="toolBar" style="justify-content: space-between; margin-top: 12px;"><span>media</span><button type="button" data-testid="tweetButton">Post</button></div>
+    </div></div>`;
+  }
+
+  // 画像ビューア。画像は固定寸法、右に返信欄（ツイートとアクションバー）を置く。
+  function photoLayer() {
+    return `<div class="css-175oi2r r-18u37iz" role="dialog" aria-modal="true" aria-labelledby="modal-header" data-fixture="photo-dialog" style="position: fixed; inset: 0; background: rgba(0,0,0,0.9);">
+      <span id="modal-header" class="r-visually-hidden">Image</span>
+      <div class="css-175oi2r r-16y2uox r-1777fci r-1awozwy" data-testid="swipe-to-dismiss"><div class="css-175oi2r" aria-label="Image" data-fixture="photo-viewer-image" style="width: 480px; height: 640px; background-image: url(&quot;${IMAGE}&quot;);"><img alt="Image" src="${IMAGE}" class="css-9pa8cd"></div></div>
+      <div class="css-175oi2r" data-fixture="photo-side-panel" style="width: 350px; border-left: 1px solid #2f3336; overflow-y: auto;">${tweet({ handle: "fixture_user0", name: "Fixture Detail", id: "1", text: "The focused post of the detail page." })}</div>
+    </div>`;
+  }
+
+  function layerMarkup(pathname) {
+    if (pathname === "/compose/post") return composeLayer();
+    if (/\/photo\/\d+$/.test(pathname)) return photoLayer();
+    return "";
+  }
+
+  // 現在の画面幅に対するXの列幅。Xは画面幅に応じて列の幅を描き直す。
+  function columnWidths() {
+    const width = window.innerWidth;
+    return {
+      navPx: width >= 1265 ? 275 : 88,
+      // 1000px未満ではサイドバーを描かない。1095px未満では290pxにする。
+      sidebarPx: width < 1000 ? 0 : width < 1095 ? 290 : 350,
+      mainOuterPx: width < 1000 ? 600 : width < 1095 ? 920 : 990,
+    };
+  }
+
+  // 主カラムの外側の幅。DMと設定は2つのsectionを並べるため、画面幅によらず990pxにする。
+  function mainOuterWidth(route) {
+    return route === "messages" || route === "settings" ? 990 : columnWidths().mainOuterPx;
+  }
+
+  function wantsSidebar(route) {
+    return route !== "messages" && route !== "settings" && columnWidths().sidebarPx > 0 && !state.sidebarForcedHidden;
+  }
+
+  // 主カラムの行の中身（主カラムと右側）を1つの文字列で作る。
+  function mainRowMarkup(route) {
+    if (route === "messages") return messagesContent();
+    const primaryStyle = route === "settings" ? ' style="max-width: 390px;"' : "";
+    return `<div data-testid="primaryColumn" class="css-175oi2r r-kemksi r-1kqtdi0 r-f8sm7e r-13qz1uu r-1ye8kvj"${primaryStyle}><div class="css-175oi2r" data-fixture="primary-content">${routes[route]()}</div></div>`
+      + (route === "settings" ? settingsDetail() : wantsSidebar(route) ? sidebar(columnWidths().sidebarPx) : "");
+  }
+
+  // アプリ全体を1つの文字列で作る。初回描画ではこれを1回で差し込む（Reactと同じく部分木ごとの追加になる）。
+  function appMarkup(route) {
+    const outerPx = mainOuterWidth(route);
+    return `<div class="css-175oi2r r-13awgt0 r-12vffkv"><div class="css-175oi2r r-18u37iz r-13qz1uu r-417010" data-fixture="app-row" style="min-height: 100%;">${header(columnWidths().navPx)}
+        <main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-1habvwh"><div class="css-175oi2r r-16y2uox r-1wbh5a2" data-fixture="main-outer" style="width: ${outerPx}px;">
+          <div class="css-175oi2r r-kemksi r-18u37iz r-1wtj0ep" data-fixture="main-row" style="width: ${outerPx}px;">${mainRowMarkup(route)}</div></div></main></div>
+        <div id="layers" class="r-layer-host">${layerMarkup(location.pathname)}</div></div>`;
+  }
+
+  const q = (selector) => document.querySelector(selector);
+
+  // 描画済みの行を、現在の画面と幅に合わせて差分で直す（SPA遷移とリサイズ）。主カラムの要素は使い回す。
+  function renderMainRow() {
+    const row = q('[data-fixture="main-row"]');
+    if (row === null) return;
+    const route = routeOf(location.pathname);
+    const outer = `${mainOuterWidth(route)}px`;
+    if (q('[data-fixture="main-outer"]').style.width !== outer) q('[data-fixture="main-outer"]').style.width = outer;
+    if (row.style.width !== outer) row.style.width = outer;
+
+    if (route === "messages") {
+      if (q('[data-fixture="dm-list"]') === null) row.innerHTML = messagesContent();
+      return;
+    }
+    const primary = q('[data-testid="primaryColumn"]');
+    if (primary === null) {
+      row.innerHTML = mainRowMarkup(route);
+      return;
+    }
+    if (route === "settings") {
+      primary.style.maxWidth = "390px";
+      if (q('[data-fixture="settings-detail"]') === null) row.insertAdjacentHTML("beforeend", settingsDetail());
+    } else {
+      q('[data-fixture="settings-detail"]')?.remove();
+      primary.style.removeProperty("max-width");
+      if (primary.getAttribute("style") === "") primary.removeAttribute("style");
+    }
+    const existingSidebar = q('[data-testid="sidebarColumn"]');
+    if (!wantsSidebar(route)) {
+      existingSidebar?.remove();
+      return;
+    }
+    const sidebarWidth = `${columnWidths().sidebarPx}px`;
+    if (existingSidebar === null) {
+      row.insertAdjacentHTML("beforeend", sidebar(columnWidths().sidebarPx));
+    } else if (existingSidebar.style.width !== sidebarWidth) {
+      existingSidebar.style.width = sidebarWidth;
+    }
+  }
+
+  // 左ナビの幅を画面幅へ合わせる。列の外枠は200msかけて幅を変え、固定配置の中身はすぐ変える（Xと同じ）。
+  function renderNav() {
+    const column = q('[data-fixture="nav-column"]');
+    if (column === null) return;
+    const { navPx } = columnWidths();
+    const iconOnly = navPx < 275;
+    column.style.width = `${navPx}px`;
+    q('[data-fixture="nav-fixed"]').style.width = `${navPx}px`;
+    const nav = q('[data-fixture="nav"]');
+    if (nav.dataset.iconOnly !== String(iconOnly)) {
+      nav.dataset.iconOnly = String(iconOnly);
+      nav.innerHTML = navItems(iconOnly);
+    }
+  }
+
+  // 仮想リストのセルを上から積み、リストの高さを合計にする。Xはセルの高さが変わるたびにこれを行う。
+  function restack() {
+    for (const list of document.querySelectorAll('[data-fixture="virtual-list"]')) {
+      let offset = 0;
+      for (const item of list.children) {
+        const transform = `translateY(${offset}px)`;
+        if (item.style.transform !== transform) item.style.transform = transform;
+        offset += item.offsetHeight;
+      }
+      const minHeight = `${offset}px`;
+      if (list.style.minHeight !== minHeight) list.style.minHeight = minHeight;
+    }
+  }
+
+  const listResizeObserver = new ResizeObserver(() => restack());
+  function observeLists() {
+    listResizeObserver.disconnect();
+    for (const list of document.querySelectorAll('[data-fixture="virtual-list"]')) {
+      listResizeObserver.observe(list.parentElement);
+      for (const item of list.children) listResizeObserver.observe(item);
+    }
+  }
+
+  // 現在のパスに合わせて描く。未描画ならアプリ全体を1回で差し込み、描画済みなら主カラムの中身、右側、モーダルを差し替える。
+  function renderRoute() {
+    const route = routeOf(location.pathname);
+    if (route === "login") {
+      reactRoot.innerHTML = loginPage();
+      return;
+    }
+    if (q('[data-fixture="app-row"]') === null) {
+      reactRoot.innerHTML = appMarkup(route);
+    } else {
+      renderMainRow();
+      if (route !== "messages") q('[data-fixture="primary-content"]').innerHTML = routes[route]();
+      q("#layers").innerHTML = layerMarkup(location.pathname);
+    }
+    renderNav();
+    restack();
+    observeLists();
+  }
+
+  // 画面幅の変化への追従。Xはナビの幅を描き直しが終わってから変えることがあるため、遅延を設定できる。
+  window.addEventListener("resize", () => {
+    renderMainRow();
+    if (state.navRenderDelayMs > 0) {
+      setTimeout(renderNav, state.navRenderDelayMs);
+    } else {
+      renderNav();
+    }
+    restack();
+    observeLists();
+  });
+
+  // テストから操作する口。
+  window.fixtureApp = {
+    // SPA遷移（pushStateと再描画）。
+    navigate(path) {
+      history.pushState({}, "", path);
+      renderRoute();
+    },
+    // 無限スクロールでセルを追加する。
+    appendCells(count) {
+      const list = q('[data-fixture="virtual-list"]');
+      list.insertAdjacentHTML("beforeend", feedCells(count));
+      restack();
+      observeLists();
+    },
+    // Xがサイドバーを描かない状態（画面の種類や実験による）を再現する。
+    setSidebarHidden(hidden) {
+      state.sidebarForcedHidden = hidden;
+      renderMainRow();
+      restack();
+    },
+    setNavRenderDelay(delayMs) {
+      state.navRenderDelayMs = delayMs;
+    },
+    // ?render=manual で開いたとき、アプリ全体を後から1回で描く（初回描画の遅れを再現する）。
+    renderApp() {
+      renderRoute();
+    },
+  };
+
+  window.addEventListener("popstate", renderRoute);
+  if (new URLSearchParams(location.search).get("render") === "manual") {
+    reactRoot.innerHTML = `<div class="css-175oi2r" role="progressbar" aria-label="Loading"></div>`;
+  } else {
+    renderRoute();
+  }
+})();
+</script>
+</body>
+</html>
