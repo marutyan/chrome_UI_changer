@@ -6,6 +6,7 @@
   "scripts": {
     "clean": "node scripts/clean.mjs",
     "build": "node scripts/build.mjs",
+    "icons": "node scripts/render-icons.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "test": "npm run build && node scripts/test-unit.mjs",
     "test:e2e": "npm run build && playwright test"

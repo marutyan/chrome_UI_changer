@@ -10,7 +10,8 @@ namespace ProjectStructureTests {
     host_permissions?: unknown;
     optional_permissions?: unknown;
     background?: unknown;
-    action?: { default_popup?: unknown };
+    icons?: Record<string, string>;
+    action?: { default_popup?: unknown; default_icon?: Record<string, string> };
     content_scripts?: Array<{ matches?: unknown; js?: unknown; css?: unknown; run_at?: unknown }>;
   }
 
@@ -42,9 +43,27 @@ namespace ProjectStructureTests {
     );
   });
 
+  test("manifest uses the same extension icon set for the extension and the toolbar button", () => {
+    const manifest = readDistManifest();
+    const expected = {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png",
+    };
+    assert.deepEqual(manifest.icons, expected);
+    assert.deepEqual(manifest.action?.default_icon, expected);
+  });
+
   test("every file referenced by the manifest exists in dist", () => {
     const manifest = readDistManifest();
-    const referenced = ["popup.html", "popup.js", "popup.css"];
+    const referenced = [
+      "popup.html",
+      "popup.js",
+      "popup.css",
+      ...Object.values(manifest.icons ?? {}),
+      ...Object.values(manifest.action?.default_icon ?? {}),
+    ];
     for (const entry of manifest.content_scripts ?? []) {
       referenced.push(...(entry.js as string[]), ...(entry.css as string[]));
     }

@@ -46,6 +46,16 @@ E2Eテストは Playwright の Chromium を使います。未取得の場合は`
 | `npm test` | build、生成JavaScriptの構文確認、単体テスト（`node:test`）を実行する |
 | `npm run test:e2e` | build後、拡張を読み込んだChromiumでE2Eテスト（Playwright）を実行する |
 | `npm run clean` | `dist/`と`.test-dist/`を消す |
+| `npm run icons` | 拡張アイコンのPNG（16/32/48/128px）を元SVGから作り直す |
+
+### 拡張アイコン
+
+`static/icons/icon-<サイズ>.png`はcommit済みで、buildでは生成しません。元SVGを変えたときだけ`npm run icons`を実行し、生成したPNGもcommitします。生成にはE2Eと同じPlaywrightのChromiumを使います。
+
+| 元SVG | 出力 |
+|---|---|
+| `static/icons/app-icon.svg` | `icon-48.png`、`icon-128.png` |
+| `static/icons/app-icon-small.svg` | `icon-16.png`、`icon-32.png`。同じ図柄を1pxの格子へ合わせ、16pxでも矢印が潰れないようにしたもの |
 
 ## Chromeへの読み込み
 

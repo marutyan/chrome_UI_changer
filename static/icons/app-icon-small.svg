@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- 16px（と2倍の32px）用。app-icon.svgと同じ図柄を1pxの格子へ合わせ、線と矢印が潰れないようにする。 -->
+  <rect width="16" height="16" rx="3.5" fill="#3257d6"/>
+  <g fill="#fff" shape-rendering="crispEdges">
+    <!-- 窓の枠。上端の2pxは窓のタイトルバー。 -->
+    <rect x="1" y="3" width="14" height="2"/>
+    <rect x="1" y="12" width="14" height="1"/>
+    <rect x="1" y="5" width="1" height="7"/>
+    <rect x="14" y="5" width="1" height="7"/>
+    <!-- 左右矢印。1pxの軸と、両端の山形。 -->
+    <rect x="3" y="8" width="10" height="1"/>
+    <rect x="4" y="7" width="1" height="1"/>
+    <rect x="4" y="9" width="1" height="1"/>
+    <rect x="5" y="6" width="1" height="1"/>
+    <rect x="5" y="10" width="1" height="1"/>
+    <rect x="11" y="7" width="1" height="1"/>
+    <rect x="11" y="9" width="1" height="1"/>
+    <rect x="10" y="6" width="1" height="1"/>
+    <rect x="10" y="10" width="1" height="1"/>
+  </g>
+</svg>
