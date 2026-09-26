@@ -236,3 +236,54 @@ test("長文記事は950pxまで広げ、ツイート詳細の主カラムは伸
   await expect(page.locator('[data-testid="primaryColumn"]')).toHaveClass(/uic-x-status-detail/);
   expect((await readColumns(page)).primary.width).toBe(1215);
 });
+
+test("主カラムとサイドバーがmain直下にある構造でも、それらへ包み要素用の横並び・gap・paddingを当てない", async ({
+  context,
+  extensionId,
+}) => {
+  const controller = await openController(context, extensionId);
+  await setXEnabled(controller, false);
+  const page = await openX(context, controller, `https://x.com${X_PATHS.homeFlat}`, { width: 1920 });
+  // 包み要素の規則が当てる性質を、主カラムとサイドバーについて読む。
+  const readWrapperStyles = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        ['[data-testid="primaryColumn"]', '[data-testid="sidebarColumn"]'].map((selector) => {
+          const style = getComputedStyle(document.querySelector(selector)!);
+          return [
+            selector,
+            {
+              display: style.display,
+              flexDirection: style.flexDirection,
+              columnGap: style.columnGap,
+              paddingRight: style.paddingRight,
+              justifyContent: style.justifyContent,
+            },
+          ];
+        }),
+      ),
+    );
+  const off = await readWrapperStyles();
+  expect(off['[data-testid="primaryColumn"]']?.flexDirection).toBe("column");
+
+  await setXEnabled(controller, true);
+  await expectLayoutMode(page, "wide");
+  await settle(page);
+  expect(await page.locator(".uic-x-main-wrapper").count()).toBe(0);
+  expect(await readWrapperStyles()).toEqual(off);
+
+  // 描画の実測: 主カラムの中身は縦に積まれ、タイムラインは主カラムの幅いっぱい（左右の枠線1pxずつを除く）。
+  const layout = await boxes(page, {
+    primary: COLUMN_SELECTORS.primary,
+    sidebar: COLUMN_SELECTORS.sidebar,
+    sticky: '[data-fixture="sticky-header"]',
+    composer: '[data-fixture="inline-composer"]',
+    timeline: '[data-testid="primaryColumn"] section[role="region"]',
+  });
+  expect(layout.composer!.top).toBeGreaterThanOrEqual(layout.sticky!.top + layout.sticky!.height);
+  expect(layout.timeline!.top).toBeGreaterThanOrEqual(layout.composer!.top + layout.composer!.height);
+  expect(layout.timeline!.width).toBe(layout.primary!.width - 2);
+  expect(layout.primary!.width).toBeGreaterThan(600);
+  expect(layout.sidebar?.width).toBe(350);
+  expect(await hasHorizontalScroll(page)).toBe(false);
+});

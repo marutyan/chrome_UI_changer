@@ -83,6 +83,13 @@ namespace XContentCssTests {
     );
   });
 
+  test("包み要素の規則は付与済みのclassだけに当て、main直下の主カラムやサイドバーへ一致する構造selectorを使わない", () => {
+    // main[role="main"] > divは、主カラムがmain直下にある構造で主カラム自身へ横並び・gap・paddingを当てていた。
+    const css = readCss();
+    assert.equal(css.includes('main[role="main"] > div'), false);
+    assert.ok(/\[data-uic-x-layout="wide"\]\s*:where\(\.uic-x-main-wrapper\)\s*\{[^}]*gap:/.test(css));
+  });
+
   test("左ナビ: 伸長だけを止め、固定px幅やmargin-left: autoを与えず、幅の遷移を止める", () => {
     // 固定pxを与えるとXのナビ列（275px/88px）と食い違い、主カラムへ重なった（移行元 ef80122）。
     const css = readCss();

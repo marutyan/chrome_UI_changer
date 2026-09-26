@@ -66,12 +66,12 @@ html[data-uic-x-enabled="true"] main[role="main"] {
   box-sizing: border-box !important;
 }
 
-/* Wideモード時: メインラッパーを全幅展開 (右端に20pxパディングを確保し、右パネルの画面外はみ出しを防止) */
+/* Wideモード時: メインラッパーを全幅展開 (右端に20pxパディングを確保し、右パネルの画面外はみ出しを防止)
+   対象はlayout-targets.tsが包み要素と判定して付けたclassだけにする。main[role="main"] > divのような構造selectorは、
+   主カラムやサイドバーがmain直下にある構造でそれら自身に一致し、横並びとgap・paddingを当ててしまうため使わない。
+   :where()は移行元と同じ詳細度を保つために残す */
 html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
-  :where(
-    main[role="main"] > div,
-    .uic-x-main-wrapper
-  ) {
+  :where(.uic-x-main-wrapper) {
   width: 100% !important;
   max-width: 100% !important;
   display: flex !important;

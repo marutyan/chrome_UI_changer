@@ -62,7 +62,7 @@ Xの実際のナビ幅での境界（画面幅）:
 | 横に並ぶ行（`.uic-x-app-row`） | `display: flex`、横並び、幅100% | 同左 |
 | 左ナビ（`header[role="banner"]`） | `flex: 0 0 auto`、`width: auto`。幅はXのナビ列（275px/88px）に任せ、列の幅の遷移を止める | 同左 |
 | main | `flex: 1 1 0%`、`min-width: 0` | 同左 |
-| main直下と主カラムまでの包み要素 | 幅100%、横並び、`gap: 30px`、`padding-right: 20px` | Xのまま |
+| 主カラムからmainまでの包み要素（`.uic-x-main-wrapper`のclassが付いた要素だけ） | 幅100%、横並び、`gap: 30px`、`padding-right: 20px` | Xのまま |
 | 主カラム | `flex: 1 1 0%`、`max-width: none`（伸びる） | `max-width: 600px` |
 | 右サイドバー | 350px固定 | Xのまま |
 | 画面幅1000px以下 | サイドバーを`display: none`、主カラムを幅100% | サイドバーを隠す |
@@ -91,6 +91,8 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 | 属性とclassの名前 | `data-xcuic-*`、`xcuic-*` | `data-uic-x-*`、`uic-x-*` | 統合拡張の命名にそろえる。値と見た目は同じ |
 | 再タグ付けの契機 | 追加・削除された要素自身だけを判定 | 子孫に主カラムなどを含む部分木も判定 | 初回描画やSPA遷移でアプリがまとめて描画されたとき、セルの追加がない画面（設定など）で適用されなかった |
 | 左ナビの幅の変化 | 監視しない | 左ナビのサイズ変化でも再計測する | Xがリサイズの後でナビを88px⇄275pxへ描き直すと、モードが古い幅のまま残った |
+| 包み要素の規則の対象 | `main[role="main"] > div`と付与済みのclass | 付与済みのclassだけ | 主カラムやサイドバーがmain直下にある構造では、構造selectorがそれら自身に一致し、横並び・gap・paddingを当てた。実際のXの構造（main直下に包み要素がある）では対象は同じ |
+| リサイズ後の処理 | 再計測だけ | タグ付けもやり直す | Xが画面幅の区切りでclass属性を書き直すと付けたclassが消え、包み要素の規則が外れたままになり得るため（上の変更で構造selectorの予備がなくなった） |
 
 不具合の修正（挙動の意図は変えないもの）:
 
@@ -99,6 +101,12 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 - `/status/`から他の画面へSPA遷移しても主カラムの`status-detail`が残った。
 - 主カラムがmain直下にある構造では、主カラム自身を包み要素として横並びのflexにした。
 - 付ける前にclass属性がなかった要素に、空のclass属性が残った。
+
+CSSのうち、classの計画より広く一致するselectorとして次が残っている。どれも要素の箱の寸法を変えない指定（幅100%、折り返し、box-sizing）で、E2Eでもツイート内部とモーダルの寸法がOFF時と一致することを確かめている。
+
+- `div[data-testid="tweetText"]`は、計画では除く引用ツイートの本文にも一致する。
+- `div[data-testid="primaryColumn"] section`は、計画で選ぶタイムライン以外のsectionにも一致する。
+- `article[data-testid="tweet"]`と記事のselectorは、main外（モーダル内）の要素にも一致する。
 
 ## 既知の制約
 
@@ -118,7 +126,7 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 | 単体 | `tests/sites/x/class-tagger.test.ts` | 付け外し、DOMから外れた要素と行の撤去、class属性の復元 |
 | 単体 | `tests/sites/x/x-layout.test.ts` | enable/disableの結線、撤去後のDOMの一致、timerとフレームの取り消し、ON/OFFの連打、SPA遷移、無限スクロール、リサイズ、振動、幅0 |
 | 単体 | `tests/sites/x/content-css.test.ts` | 全規則が属性の下にあること、名前の一致、数値、直近の不具合の再発防止 |
-| E2E | `tests/e2e/x/x-layout.spec.ts` | 列の幅と位置、画面幅の往復、振動しないこと、ツイート内部の寸法、記事幅、x.comとtwitter.com |
+| E2E | `tests/e2e/x/x-layout.spec.ts` | 列の幅と位置、画面幅の往復、振動しないこと、ツイート内部の寸法、記事幅、main直下の構造で主カラムとサイドバーへ包み要素の規則が当たらないこと、x.comとtwitter.com |
 | E2E | `tests/e2e/x/x-lifecycle.spec.ts` | popupでのOFF→元のDOMとの一致→ON、状態表示、連打、SPA遷移、無限スクロール、初回描画の遅れ、ログイン・DM・モーダル |
 
 fixture（`tests/e2e/x/fixtures/x-app.html`）は架空の内容で、実在のアカウントや投稿を含まない。

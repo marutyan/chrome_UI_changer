@@ -273,6 +273,21 @@ namespace XLayoutTests {
     harness.layout.disable();
   });
 
+  test("リサイズ後にタグ付けもやり直す（Xがclass属性を書き直して付けたclassが消えた場合）", () => {
+    const harness = createHarness();
+    harness.layout.enable();
+    const { outerWrapper, html } = harness.page;
+    assert.equal(outerWrapper.classList.contains("uic-x-main-wrapper"), true);
+
+    // Reactが画面幅の区切りでclassNameを置き換えた場合に相当する（childListの変更ではないため、DOM変更の監視では拾えない）。
+    outerWrapper.setAttribute("class", "css-175oi2r r-rewritten");
+    harness.resizes.resize(html);
+    harness.settle();
+    assert.equal(outerWrapper.getAttribute("class"), "css-175oi2r r-rewritten uic-x-main-wrapper");
+    harness.layout.disable();
+    assert.equal(outerWrapper.getAttribute("class"), "css-175oi2r r-rewritten");
+  });
+
   test("幅0や非表示でも例外を出さずcompactにし、復帰後に再計測する", () => {
     const page = buildXHome();
     page.header.width = 0;

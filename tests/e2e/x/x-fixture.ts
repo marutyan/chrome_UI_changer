@@ -12,6 +12,8 @@ export const X_ORIGINS = ["https://x.com", "https://twitter.com"] as const;
 export const X_PATHS = {
   home: "/home",
   homeManualRender: "/home?render=manual",
+  // 主カラムとサイドバーがmain直下にある（包み要素がない）構造。
+  homeFlat: "/home?layout=flat",
   login: "/i/flow/login",
   messages: "/messages",
   settings: "/settings/account",
