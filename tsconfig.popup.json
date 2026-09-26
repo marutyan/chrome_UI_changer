@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "none",
+    "outFile": "dist/popup.js",
+    "noEmitOnError": true
+  },
+  "files": [
+    "src/types/chrome.d.ts",
+    "src/core/sites.ts",
+    "src/core/site-layout.ts",
+    "src/core/settings-store.ts",
+    "src/core/messages.ts",
+    "src/popup/popup-status.ts",
+    "src/popup/popup-view.ts",
+    "src/popup/popup.ts"
+  ]
+}

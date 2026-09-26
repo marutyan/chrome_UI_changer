@@ -1,0 +1,54 @@
+/* 仮のスタイル。見た目の仕上げはpopup担当が行う。 */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  min-width: 280px;
+  margin: 0;
+}
+
+.popup {
+  padding: 16px;
+}
+
+.popup-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.site-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-row-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.site-row[data-current="true"] .site-name {
+  font-weight: 600;
+}
+
+.site-row-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.site-host {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.tab-status {
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-size: 13px;
+}

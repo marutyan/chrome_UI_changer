@@ -1,0 +1,17 @@
+{
+  "name": "chrome-ui-changer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wide desktop layouts for ChatGPT, Gemini, and X in one Chrome extension.",
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/typecheck.mjs",
+    "test": "npm run build && node scripts/test-unit.mjs",
+    "test:e2e": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.0",
+    "typescript": "5.8.3"
+  }
+}

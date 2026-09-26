@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "UI Changer",
+  "version": "0.1.0",
+  "description": "Use wide desktop space on ChatGPT, Gemini, and X without changing page content.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "UI Changer",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["content-chatgpt.js"],
+      "css": ["content-chatgpt.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content-gemini.js"],
+      "css": ["content-gemini.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["content-x.js"],
+      "css": ["content-x.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

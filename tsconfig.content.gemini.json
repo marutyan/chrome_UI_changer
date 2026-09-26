@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "none",
+    "outFile": "dist/content-gemini.js",
+    "noEmitOnError": true
+  },
+  "files": [
+    "src/types/chrome.d.ts",
+    "src/core/sites.ts",
+    "src/core/site-layout.ts",
+    "src/core/settings-store.ts",
+    "src/core/messages.ts",
+    "src/core/site-lifecycle.ts",
+    "src/core/status-responder.ts",
+    "src/core/dom-watchers.ts",
+    "src/core/content-bootstrap.ts",
+    "src/sites/gemini/gemini-layout.ts",
+    "src/sites/gemini/index.ts"
+  ]
+}

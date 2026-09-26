@@ -1,0 +1,112 @@
+# Architecture
+
+## 方針
+
+- 1つのManifest V3拡張で、サイトごとに別のcontent script（`content-<id>.js`）とCSS（`content-<id>.css`）を注入する。manifestの`content_scripts`はサイトごとに1エントリで、`run_at`は`document_idle`。
+- 権限は`storage`だけにする。popupは`chrome.tabs.query`と`chrome.tabs.sendMessage`で現在タブへ問い合わせる。どちらも`tabs`権限なしで使え、URLを読まずに対象サイトかを判定できる。
+- TypeScriptは移行元3拡張と同じ`module: none` + `outFile` + namespace方式で、bundlerを使わない。共通部品は`UiChanger`、サイトは`UiChanger.ChatGpt` / `UiChanger.Gemini` / `UiChanger.X`に置く。
+- サイト非依存の部品は`src/core/`に置き、サイト固有の判定はサイト側から渡す。
+
+## 責務
+
+| ファイル | 責務 |
+|---|---|
+| `src/core/sites.ts` | サイト定義の単一情報源（`SiteId`、表示名、ホスト表示、matches）。popupの行とmanifestの照合に使う |
+| `src/core/settings-store.ts` | サイト別ON/OFFの保存と購読（`SiteSettingsStore`、`chrome.storage.local`実装、テスト用メモリ実装）。キーは`layoutEnabled.<id>`、既定値はON |
+| `src/core/site-layout.ts` | サイトのレイアウト実装が満たす`SiteLayout`と`LayoutStatus` |
+| `src/core/site-lifecycle.ts` | 設定を読み、ONならenable、OFFならdisableし、設定変更に追従する。多重呼び出し、読み込み中の変更、失敗を吸収する |
+| `src/core/messages.ts` | popupとcontent scriptの間のメッセージ型、作成、検証 |
+| `src/core/status-responder.ts` | content script側で状態問い合わせへ応答するlistenerの登録 |
+| `src/core/dom-watchers.ts` | 3サイト共通の監視部品（rAFでの間引き、MutationObserverとResizeObserverの張り外し） |
+| `src/core/content-bootstrap.ts` | content scriptの合成ルート。storage、ライフサイクル、応答listenerを結線する |
+| `src/sites/<id>/` | サイト固有のレイアウト実装、入口`index.ts`、`content.css` |
+| `src/popup/popup-status.ts` | 現在タブの応答から表示内容を決める純関数 |
+| `src/popup/popup-view.ts` | popupのDOMの取得と描画 |
+| `src/popup/popup.ts` | popupの制御（設定の読み書き、現在タブへの問い合わせ、イベント結線） |
+| `static/manifest.json` | manifest。内容と`SITE_DEFINITIONS`の一致は単体テストで確かめる |
+| `scripts/` | build、型検査、単体テスト。サイトはルートの`tsconfig.content.<id>.json`から自動で見つける |
+
+## データの流れ
+
+```text
+popupのスイッチ操作
+  → SiteSettingsStore.saveEnabled(siteId, enabled)
+  → chrome.storage.local["layoutEnabled.<id>"]
+  → chrome.storage.onChanged（対象サイトの全タブのcontent scriptへ届く）
+  → SiteLifecycle が SiteLayout.enable() / disable() を呼ぶ（再読込なし）
+
+popupを開く、またはスイッチを操作した後
+  → chrome.tabs.query({ active: true, currentWindow: true })
+  → chrome.tabs.sendMessage(tabId, { type: "uiChanger/getStatus" })
+  → content script が { siteId, enabled, status } を同期で返す
+  → describeTabStatus() が表示内容を決め、フッターと現在サイトの行を更新する
+  応答がない（content scriptがない）タブは「対象外」と表示する
+```
+
+content scriptの起動順は次のとおり。
+
+1. `index.ts`が`startSiteContentScript(siteId, layout)`を呼ぶ
+2. 状態問い合わせのlistenerを先に登録する
+3. `SiteLifecycle.start()`が設定の購読を始め、保存値を読む
+4. ONなら`layout.enable()`を呼ぶ。以後は変更通知ごとに状態が変わるときだけ`enable`または`disable`を呼ぶ
+
+## 失敗時の動作
+
+- 設定の読み込みに失敗した場合は、標準表示のまま（enableしない）にしてconsoleへ記録する。その後に届く変更通知には追従する。
+- `enable()`が例外を投げた場合は記録し、付与途中の変更を残さないよう`disable()`を呼ぶ。次にONへ変わったときに再び`enable()`を試す。
+- 読み込み中に変更通知が届いた場合は、変更通知の値を正とし、古い読み込み結果を使わない。
+- popupは不正な応答を「対象外」と同じに扱う。
+
+## サイト実装の契約
+
+### 作るファイル
+
+| ファイル | 内容 |
+|---|---|
+| `src/sites/<id>/*.ts` | `UiChanger.<Site>`名前空間に`SiteLayout`の実装と、その部品 |
+| `src/sites/<id>/index.ts` | `UiChanger.startSiteContentScript("<id>", new UiChanger.<Site>.<Layout>());`だけを書く |
+| `src/sites/<id>/content.css` | サイトのCSS。`dist/content-<id>.css`へ複製される |
+| `tsconfig.content.<id>.json` | `dist/content-<id>.js`を出すtsconfig。サイト担当が所有する |
+| `tsconfig.test.<id>.json` | `.test-dist/<id>.test.js`を出す単体テストのtsconfig。サイト担当が所有する |
+| `tests/sites/<id>/*.test.ts` | 単体テスト（`node:test`） |
+| `tests/e2e/<id>/*.spec.ts` | E2Eテスト（Playwright）。fixture HTMLは`tests/e2e/<id>/fixtures/`に置く |
+| `docs/sites/<id>.md` | サイト固有の設計、selector方針、手動確認手順 |
+
+`package.json`、`scripts/`、`tsconfig.base.json`、`static/manifest.json`、`src/core/`は変更しない。
+
+### tsconfig
+
+`files`は依存される順に並べる。`module: none` + `outFile`では並び順がそのまま出力順になるため、共通部品を先に、`index.ts`を最後に置く。共通部品の一覧は既存の`tsconfig.content.<id>.json`と同じにする。単体テストのtsconfigには`index.ts`を入れない（読み込んだ時点でchrome APIを呼ぶため）。
+
+### CSS
+
+`content-<id>.css`はmanifestによって対象ページへ常に注入される。OFFのときに何も効かないよう、すべての規則をレイアウト実装が`html`要素へ付ける属性（例: `html[data-uic-chatgpt-enabled="true"]`）の下に置き、`disable()`でその属性を外す。
+
+### 共通の監視部品
+
+`dom-watchers.ts`の部品は、サイト固有の判定を引数で受け取る。
+
+- `AnimationFrameThrottle`: 同じフレーム内の複数の要求を1回の実行にまとめる
+- `MutationWatcher`: `document.body`（なければ`documentElement`）の子要素の追加・削除を監視し、判定関数が真のときだけ通知する
+- `hasAddedOrRemovedElement`: ChatGPTとGeminiの移行元が使っていた判定（Elementの追加・削除があるか）
+- `ResizeWatcher`: 1つの要素のサイズ変化を監視し、対象が差し替わったら付け替える
+
+## popupの契約
+
+- `popup.html`の`#site-list`、`#site-row-template`、`#tab-status`と、template内の`data-field="name"`、`data-field="host"`、`input[data-field="toggle"]`を`popup-view.ts`が使う。
+- 行の最上位要素には`data-site-id`が付き、現在タブのサイトの行には`data-current="true"`が付く。
+- `#tab-status`には文言と`data-state`（`checking` / `active` / `standard` / `compact` / `unavailable` / `unsupported`）が入る。
+
+## テスト
+
+- 単体テスト: `tests/core/`（共通基盤）と`tests/sites/<id>/`（サイト）。`tsconfig.test.<name>.json`ごとに1ファイルへまとめ、`node --test`で全部実行する。
+- E2E: `tests/e2e/`。`tests/e2e/helpers/`の共有helperを使う。
+  - `extension-test.ts`: `dist/`を読み込んだChromiumを`launchPersistentContext`で起動する`test`。拡張IDは`dist/`の絶対パスから計算する（Chromeが展開済み拡張のIDを決める方法と同じ）。service workerを持たないため、Playwrightからは他の方法でIDを得られない。
+  - `site-fixtures.ts`: `page.route`相当の`context.route`で実サイトのURLへローカルのHTMLを返し、それ以外のhttp(s)には404を返す。実サイトへは通信しない。
+  - `popup-page.ts`: popupを開き、行、スイッチ、フッター、保存値を操作する。`currentTab`を渡すと、そのタブを前面にしてからpopupを読み込み、本番と同じ`tabs.query`でそのタブを「現在タブ」にする。
+
+## サイト別の文書
+
+- [ChatGPT](sites/chatgpt.md)
+- [Gemini](sites/gemini.md)
+- [X](sites/x.md)

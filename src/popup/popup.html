@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI Changer</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <h1 class="popup-title">UI Changer</h1>
+      <!-- popup.tsがsite-row-templateからサイトごとの行を追加する。 -->
+      <ul id="site-list" class="site-list"></ul>
+      <footer class="popup-footer">
+        <p id="tab-status" class="tab-status" role="status" data-state="checking"></p>
+      </footer>
+    </main>
+    <!--
+      サイト1行分のひな形。popup.tsは次の目印だけを使う。
+      data-field="name": サイト名、data-field="host": ホスト表示、input[data-field="toggle"]: ON/OFFのcheckbox。
+      行の最上位要素にはdata-site-idと、現在タブのサイトならdata-current="true"が付く。
+    -->
+    <template id="site-row-template">
+      <li class="site-row">
+        <label class="site-row-label">
+          <span class="site-row-text">
+            <span class="site-name" data-field="name"></span>
+            <span class="site-host" data-field="host"></span>
+          </span>
+          <input class="site-toggle" type="checkbox" role="switch" data-field="toggle" disabled />
+        </label>
+      </li>
+    </template>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "none",
+    "outFile": ".test-dist/chatgpt.test.js",
+    "noEmitOnError": true
+  },
+  "files": [
+    "src/types/chrome.d.ts",
+    "src/core/sites.ts",
+    "src/core/site-layout.ts",
+    "src/core/settings-store.ts",
+    "src/core/messages.ts",
+    "src/core/site-lifecycle.ts",
+    "src/core/status-responder.ts",
+    "src/core/dom-watchers.ts",
+    "tests/support/node-test-globals.d.ts",
+    "src/sites/chatgpt/chatgpt-layout.ts",
+    "tests/sites/chatgpt/chatgpt-layout.test.ts"
+  ]
+}

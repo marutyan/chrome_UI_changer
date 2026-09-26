@@ -1,0 +1,72 @@
+# UI Changer
+
+ChatGPT、Gemini、Xの画面を横長ディスプレイへ合わせるChrome拡張です。別々だった3つの拡張（ChatGPT / Gemini / X向け）を1つのManifest V3拡張へまとめています。
+
+## 現在の状態
+
+共通基盤（設定、ライフサイクル、popup、build、テスト）だけを実装した段階です。各サイトのレイアウトは仮実装で、ページには何もしません。移植の詳細は各サイトの文書に書きます。
+
+- [ChatGPT](docs/sites/chatgpt.md)
+- [Gemini](docs/sites/gemini.md)
+- [X](docs/sites/x.md)
+
+## 対象と権限
+
+| サイト | 対象URL |
+|---|---|
+| ChatGPT | `https://chatgpt.com/*` |
+| Gemini | `https://gemini.google.com/*` |
+| X | `https://x.com/*`、`https://twitter.com/*` |
+
+- Chrome権限は`storage`だけです。`tabs`権限、host permission、background service workerは使いません。
+- 保存する値はサイトごとのON/OFF（`chrome.storage.local`の`layoutEnabled.<サイトID>`）だけです。既定値は全サイトONです。
+- 外部通信、telemetry、analyticsはありません。会話本文、投稿、入力内容、Cookie、認証情報を読み取りも保存もしません。
+
+## 開発
+
+### 必要なもの
+
+- Node.js 22以上
+- npm
+
+### 準備
+
+```bash
+npm install
+```
+
+E2Eテストは Playwright の Chromium を使います。未取得の場合は`npx playwright install chromium`で取得します。
+
+### コマンド
+
+| コマンド | 内容 |
+|---|---|
+| `npm run build` | `dist/`へ拡張を作る |
+| `npm run typecheck` | 全サイトのcontent script、popup、単体テスト、E2Eテストを型検査する |
+| `npm test` | build、生成JavaScriptの構文確認、単体テスト（`node:test`）を実行する |
+| `npm run test:e2e` | build後、拡張を読み込んだChromiumでE2Eテスト（Playwright）を実行する |
+| `npm run clean` | `dist/`と`.test-dist/`を消す |
+
+## Chromeへの読み込み
+
+1. `npm run build`を実行する
+2. `chrome://extensions/`を開き、「デベロッパー モード」を有効にする
+3. 「パッケージ化されていない拡張機能を読み込む」で、このリポジトリの`dist/`を選ぶ
+
+更新後は`npm run build`を実行し、拡張機能と対象サイトのタブを再読み込みしてください。拡張機能だけを再読み込みすると、開いたままのタブには新しいcontent scriptが入らず、popupは「This tab is not a supported site」と表示します。
+
+## 使い方
+
+ツールバーのアイコンからpopupを開き、サイトごとのスイッチでON/OFFを切り替えます。切り替えはページを再読み込みせずに反映されます。popupの下部には現在のタブの状態を表示します。
+
+| 表示 | 意味 |
+|---|---|
+| This tab: Active | 横長レイアウトを適用中 |
+| This tab: Standard layout | このサイトの設定がOFF |
+| This tab: Standard layout (window too narrow) | 画面が狭いため標準表示に戻している |
+| This tab: Page not supported | 対象サイトだが、対象の画面を特定できない |
+| This tab is not a supported site | 対象サイトではないタブ |
+
+## 設計文書
+
+- [Architecture](docs/architecture.md)
