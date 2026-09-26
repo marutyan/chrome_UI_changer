@@ -87,7 +87,29 @@ namespace XContentCssTests {
     // main[role="main"] > divは、主カラムがmain直下にある構造で主カラム自身へ横並び・gap・paddingを当てていた。
     const css = readCss();
     assert.equal(css.includes('main[role="main"] > div'), false);
-    assert.ok(/\[data-uic-x-layout="wide"\]\s*:where\(\.uic-x-main-wrapper\)\s*\{[^}]*gap:/.test(css));
+    assert.ok(/\[data-uic-x-layout="wide"\]\s*:where\(\.uic-x-main-row\)\s*\{[^}]*gap:/.test(css));
+  });
+
+  test("右端の余白は主カラムとサイドバーを並べる行だけに付け、包み要素全段とXのサイドバーのmarginへは残さない", () => {
+    // 実際のXは包み要素が3段あり、全段にpadding-right 20pxを付けると60pxになった。サイドバーにはXのmargin-right 70pxが付く。
+    const css = readCss();
+    const wrapperRule = /:where\(\.uic-x-main-wrapper\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    assert.ok(wrapperRule.includes("width: 100% !important"), "包み要素はmainの全幅にする");
+    for (const property of ["padding-right", "gap", "flex-direction", "display"]) {
+      assert.equal(wrapperRule.includes(property), false, property);
+    }
+    const rowRule = /:where\(\.uic-x-main-row\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    assert.ok(/padding-right:\s*20px !important/.test(rowRule));
+    assert.ok(/flex-direction:\s*row !important/.test(rowRule));
+    assert.ok(
+      /\[data-uic-x-layout="wide"\]\s*:where\(\s*div\[data-testid="sidebarColumn"\],\s*\.uic-x-sidebar-column\s*\)\s*\{[^}]*margin-right:\s*0 !important/.test(css),
+    );
+  });
+
+  test("タイムラインの区画とその祖先（.uic-x-timeline-wrapper）の最大幅を外す", () => {
+    // 実際のXはホームの区画の親へmax-width: 600pxを付け、主カラムを広げてもツイートが600pxのまま中央に残った。
+    const css = readCss();
+    assert.ok(/:where\(\s*\.uic-x-timeline-wrapper,[^)]*\)\s*\{[^}]*max-width:\s*100% !important/.test(css));
   });
 
   test("左ナビ: 伸長だけを止め、固定px幅やmargin-left: autoを与えず、幅の遷移を止める", () => {

@@ -37,9 +37,13 @@ namespace UiChanger.X {
   // X用CSS（content.css）が参照するため要素へ付けるclass名。disableではこの一覧のclassをすべて外す。
   export const CLASS_NAMES = {
     APP_ROW: "uic-x-app-row",
+    // 主カラムからmainまでの包み要素すべて。wideで幅をmainいっぱいにする。
     MAIN_WRAPPER: "uic-x-main-wrapper",
+    // 包み要素のうち主カラムの直接の親（主カラムとサイドバーを横に並べる行）。wideで余白とgapをここにだけ付ける。
+    MAIN_ROW: "uic-x-main-row",
     PRIMARY_COLUMN: "uic-x-primary-column",
     SIDEBAR_COLUMN: "uic-x-sidebar-column",
+    // タイムラインの区画と、主カラムまでのその祖先。Xが途中の要素へ付ける最大幅600pxを外すため、祖先にも付ける。
     TIMELINE_WRAPPER: "uic-x-timeline-wrapper",
     TWEET: "uic-x-tweet",
     TWEET_TEXT: "uic-x-tweet-text",

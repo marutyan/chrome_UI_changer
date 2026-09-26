@@ -252,7 +252,8 @@ namespace XTestDom {
     return { addedNodes: [{ nodeType: 3 }], removedNodes: [] } as unknown as MutationRecord;
   }
 
-  // Xのホーム画面の骨格。html > body > react-root > 行 > [header, main > 包み2段 > [主カラム, サイドバー]]。
+  // Xのホーム画面の骨格（2026年9月の実DOM）。html > body > react-root > 行 > [header, main > 包み3段 > [主カラム, サイドバー]]。
+  // 主カラムの中は 中身のdiv > 最大幅600pxの枠 > タイムラインの区画 > 一覧。
   export interface XPage {
     readonly html: FakeElement;
     readonly body: FakeElement;
@@ -260,8 +261,14 @@ namespace XTestDom {
     readonly header: FakeElement;
     readonly main: FakeElement;
     readonly outerWrapper: FakeElement;
+    readonly middleWrapper: FakeElement;
+    // 主カラムとサイドバーを直接並べる行（主カラムの直接の親）。
     readonly innerWrapper: FakeElement;
     readonly primaryColumn: FakeElement;
+    // 主カラム直下の中身（固定ヘッダー、投稿欄、タイムラインを縦に積む）。
+    readonly primaryContent: FakeElement;
+    // Xがmax-width: 600pxとmargin: autoを付ける、タイムラインの区画の親。
+    readonly timelineFrame: FakeElement;
     readonly timeline: FakeElement;
     readonly timelineList: FakeElement;
     readonly sidebarColumn: FakeElement;
@@ -296,19 +303,22 @@ namespace XTestDom {
     };
   }
 
-  // ホーム画面を作る。幅はXの1265px以上の標準（ナビ275px、サイドバー350px）にする。
+  // ホーム画面を作る。幅は2180pxの実DOMで測った値（左ナビ = ナビ列275px + 左margin 60px、サイドバー350px）にする。
   export function buildXHome(tweetCount = 2): XPage {
     const html = el("html", { lang: "ja" });
     const body = html.append(el("body"));
     const reactRoot = body.append(el("div", { id: "react-root" }));
     const appRow = reactRoot.append(el("div", { class: "css-175oi2r r-18u37iz" }));
     const header = appRow.append(el("header", { role: "banner", class: "css-175oi2r" }));
-    header.width = 275;
+    header.width = 335;
     const main = appRow.append(el("main", { role: "main", class: "css-175oi2r" }));
     const outerWrapper = main.append(el("div", { class: "css-175oi2r" }));
-    const innerWrapper = outerWrapper.append(el("div", { class: "css-175oi2r r-18u37iz" }));
+    const middleWrapper = outerWrapper.append(el("div", { class: "css-175oi2r" }));
+    const innerWrapper = middleWrapper.append(el("div", { class: "css-175oi2r r-18u37iz" }));
     const primaryColumn = innerWrapper.append(el("div", { "data-testid": "primaryColumn", class: "css-175oi2r" }));
-    const timeline = primaryColumn.append(el("section", { role: "region", class: "css-175oi2r" }));
+    const primaryContent = primaryColumn.append(el("div", { tabindex: "0", class: "css-175oi2r" }));
+    const timelineFrame = primaryContent.append(el("div", { class: "css-175oi2r r-1ye8kvj" }));
+    const timeline = timelineFrame.append(el("section", { role: "region", class: "css-175oi2r" }));
     const timelineList = timeline.append(el("div", { "aria-label": "Timeline: Your Home Timeline" }));
     for (let index = 0; index < tweetCount; index++) {
       timelineList.append(buildTweet(`user${index}`).cell);
@@ -317,7 +327,22 @@ namespace XTestDom {
     sidebarColumn.width = 350;
     // 属性を持たない要素（class属性の作成と撤去を確かめるため）。
     body.append(el("div", { id: "layers" }));
-    return { html, body, appRow, header, main, outerWrapper, innerWrapper, primaryColumn, timeline, timelineList, sidebarColumn };
+    return {
+      html,
+      body,
+      appRow,
+      header,
+      main,
+      outerWrapper,
+      middleWrapper,
+      innerWrapper,
+      primaryColumn,
+      primaryContent,
+      timelineFrame,
+      timeline,
+      timelineList,
+      sidebarColumn,
+    };
   }
 
   // requestAnimationFrameの偽物。予約を保持し、テストから1フレームずつ進める。

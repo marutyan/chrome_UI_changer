@@ -2,6 +2,8 @@
 
 X（旧Twitter、`https://x.com/*`、`https://twitter.com/*`）のデスクトップ表示で、左ナビと右サイドバーをXの標準のまま保ち、中央のタイムライン（主カラム）を空いた横幅いっぱいに広げる。画面が狭いときはXの標準幅（最大600px）へ戻す。移行元は`X_chromeUIchanger`（`main`、`d275681`）で、レイアウトの数値と見た目は移行元と同じにしている。
 
+2026年9月26日に保存した実際のx.comのDOM（ホームとツイート詳細、2180px幅）で骨格とCSSの効き方を確かめ、ずれを直した（「実DOMで確かめた構造」）。
+
 投稿の内容、フォント、配色、操作、通信、Cookie、認証情報には触れない。拡張がDOMへ書き込むのは、html要素の2つの属性と、一部の要素のclassだけである（inline styleは書かない）。
 
 ## 責務
@@ -30,6 +32,44 @@ ON/OFFの保存、popupとの通信、起動、設定読み込み失敗時の扱
 
 `getStatus()`は、wideで`"applied"`、compactで`"compact"`、主カラムがない画面で`"unavailable"`を返す。popupはそれぞれ「This tab: Active」「This tab: Standard layout (window too narrow)」「This tab: Page not supported」と表示する。
 
+## 実DOMで確かめた構造（2026年9月26日）
+
+2026年9月26日に実際のx.com（日本語表示、ダークテーマ、ログイン済み）のホーム（`/home`、ツイート14件、動画の写真枠2件）とツイート詳細（`/<user>/status/<id>`）を2180x1241pxで保存し、拡張を読み込んだChromiumで実測した。保存したDOMは個人のタイムラインを含むためリポジトリへ入れない（手元専用のE2Eは「テスト」を参照）。
+
+```text
+body > div#react-root > div > div
+  > div（横並びの行。拡張がuic-x-app-rowを付ける）
+    > header[role="banner"]（Xはflex-grow: 1で伸ばし、2180pxで幅732.5px）
+      > div（ナビ列。width: 275px、margin-left: 60px） > div（position: fixed） > …
+    > main[role="main"]（align-items: flex-start）
+      > div（包み1。width: 1050px）
+        > div（包み2。flex-grow: 1）
+          > div（包み3。横並び、justify-content: space-between、width: 100%。拡張がuic-x-main-rowを付ける）
+            > div[data-testid="primaryColumn"]（max-width: 600px、左右の枠線1px）
+              > div[tabindex="0"]（固定ヘッダー、投稿欄、タイムラインを縦に積む）
+                > div（固定ヘッダー。position: sticky）
+                > …（投稿欄）
+                > div（ホームだけ。max-width: 600px、margin: auto、width: 100%）
+                  > section[role="region"] > div > div（仮想リスト） > div[data-testid="cellInnerDiv"] > … > article[data-testid="tweet"]
+            > div[data-testid="sidebarColumn"]（width: 350px、margin-right: 70px）
+```
+
+- 包み1の1050pxは、主カラム600px + 間30px + サイドバー350px + サイドバーの右margin 70pxである。
+- ツイート詳細は同じ骨格で、`section[role="region"]`が`div[tabindex="0"]`の直下にある（最大幅600pxの枠がない）。
+- 保存したDOMでは`aria-label`がすべて消えているため、`div[aria-label*="Timeline"]`の候補は確かめていない。タイムラインは`section[role="region"]`で見つかる。
+- ツイート内の写真枠（`data-testid="tweetPhoto"`）は2件とも動画のサムネイルだった。本文列の1件は、Xがinline styleの`max-width`（例: 234.812px）で幅を決める。カードのカルーセル内の1件は、カードの`padding-bottom: 66%`と枠の`aspect-ratio`で本文列の幅に合わせて伸びる。アバターは40px（引用内は24px）。
+
+統合時の実装とのずれと修正:
+
+| ずれ | 症状（2180px） | 修正 |
+|---|---|---|
+| ホームのタイムラインの区画の親に、Xの`max-width: 600px`と`margin: auto`がある | 主カラムは1335pxに伸びるが、ツイートは600pxのまま中央に残った（本文が広がらない） | `uic-x-timeline-wrapper`を区画から主カラムまでの祖先にも付け、最大幅を外す |
+| 包み要素が3段ある（fixtureは2段） | 全段に`padding-right: 20px`が付き、右余白が60pxになった | 横並び・gap・右余白は主カラムの直接の親（`uic-x-main-row`）だけに付け、他の段は幅100%だけにする |
+| サイドバーにXの`margin-right: 70px`がある（fixtureは10px） | 右余白の合計が130pxになり、主カラムが判定の前提より110px狭かった（wideへ切り替わる幅で主カラムが500px） | wideではサイドバーの左右marginを0にする |
+| 左ナビのナビ列に`margin-left: 60px`がある（fixtureは0） | 左ナビの幅は335pxになる。拡張はheaderの幅を実測するため、判定は正しく動いていた | 期待値と境界の表を335pxに合わせた |
+
+修正後は、wideで主カラムの幅が判定の利用可能幅と一致する（2180pxで1445px、1456pxで721px）。
+
 ## レイアウト判定モデル
 
 ```text
@@ -49,7 +89,7 @@ Xの実際のナビ幅での境界（画面幅）:
 
 | 左ナビ | サイドバー | compact→wide | wide→compact |
 |---|---|---|---|
-| 275px（Xは1265px以上で表示） | あり | 1285px以上 | 1265px未満 |
+| 335px（ナビ列275px + 左margin 60px。Xは1265px以上で表示） | あり | 1345px以上 | 1325px未満 |
 | 88px（アイコンのみ） | あり | 1098px以上 | 1078px未満 |
 | 88px | なし（1000px以下） | 718px以上 | 698px未満 |
 
@@ -62,10 +102,12 @@ Xの実際のナビ幅での境界（画面幅）:
 | 横に並ぶ行（`.uic-x-app-row`） | `display: flex`、横並び、幅100% | 同左 |
 | 左ナビ（`header[role="banner"]`） | `flex: 0 0 auto`、`width: auto`。幅はXのナビ列（275px/88px）に任せ、列の幅の遷移を止める | 同左 |
 | main | `flex: 1 1 0%`、`min-width: 0` | 同左 |
-| 主カラムからmainまでの包み要素（`.uic-x-main-wrapper`のclassが付いた要素だけ） | 幅100%、横並び、`gap: 30px`、`padding-right: 20px` | Xのまま |
+| 主カラムからmainまでの包み要素（`.uic-x-main-wrapper`のclassが付いた要素だけ） | 幅100% | Xのまま |
+| 主カラムの直接の親（`.uic-x-main-row`） | 横並び、`gap: 30px`、`padding-right: 20px` | Xのまま |
 | 主カラム | `flex: 1 1 0%`、`max-width: none`（伸びる） | `max-width: 600px` |
-| 右サイドバー | 350px固定 | Xのまま |
+| 右サイドバー | 350px固定、左右のmarginを0 | Xのまま |
 | 画面幅1000px以下 | サイドバーを`display: none`、主カラムを幅100% | サイドバーを隠す |
+| タイムラインの区画と、主カラムまでのその祖先（`.uic-x-timeline-wrapper`） | 幅100%、`max-width: 100%` | 同左 |
 | ツイートのルート、本文、アクションバー、投稿欄 | 幅100%、本文の折り返し、アクションバーの均等配置 | 同左 |
 | 長文記事（`.uic-x-article`など） | `max-width: 950px` | 同左 |
 
@@ -79,6 +121,7 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 - 使うのは`data-testid`（`primaryColumn`、`sidebarColumn`、`cellInnerDiv`、`tweet`、`tweetText`、記事の候補）と、ARIA属性（`main[role="main"]`、`header[role="banner"]`、`section[role="region"]`、`aria-label*="Timeline"`）だけである。候補が複数ある対象はカンマ区切りで並べる。
 - 主カラムがない画面（ログイン、読み込み中、DMなど）では属性もclassも付けない。CSSは属性の下にしか効かないため、その画面は完全にXの標準表示になる。
 - ツイート内部で付けるclassは、ツイートのルート（`uic-x-tweet`）と最初の本文（`uic-x-tweet-text`）だけである。
+- 主カラムの中で付けるclassは、主カラム自身と、タイムラインの区画から主カラムまでの祖先（`uic-x-timeline-wrapper`）だけである。主カラム直下のdivを一律に広げる構造selectorは使わない。
 - selectorを変えるときは`x-dom.ts`だけを直し、`tests/sites/x/layout-targets.test.ts`に偽物のDOMでの例を足す。CSSのclass名と属性名が`x-dom.ts`と一致することは単体テストが確かめる。
 
 ## 移行元から変えた挙動
@@ -92,6 +135,9 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 | 再タグ付けの契機 | 追加・削除された要素自身だけを判定 | 子孫に主カラムなどを含む部分木も判定 | 初回描画やSPA遷移でアプリがまとめて描画されたとき、セルの追加がない画面（設定など）で適用されなかった |
 | 左ナビの幅の変化 | 監視しない | 左ナビのサイズ変化でも再計測する | Xがリサイズの後でナビを88px⇄275pxへ描き直すと、モードが古い幅のまま残った |
 | 包み要素の規則の対象 | `main[role="main"] > div`と付与済みのclass | 付与済みのclassだけ | 主カラムやサイドバーがmain直下にある構造では、構造selectorがそれら自身に一致し、横並び・gap・paddingを当てた。実際のXの構造（main直下に包み要素がある）では対象は同じ |
+| 包み要素の余白 | 全段へ横並び・gap・`padding-right: 20px` | 主カラムの直接の親だけ | 実際のXは3段あり、右余白が60pxになって判定の前提とずれた |
+| サイドバーのmargin | Xのまま | wideで左右を0 | Xのmargin-right 70pxが残ると主カラムが判定の前提より狭くなる |
+| タイムラインの最大幅 | 区画だけを幅100% | 区画から主カラムまでの祖先も幅100%、`max-width: 100%` | Xは区画の親に`max-width: 600px`を付け、ツイートが600pxのまま残った |
 | リサイズ後の処理 | 再計測だけ | タグ付けもやり直す | Xが画面幅の区切りでclass属性を書き直すと付けたclassが消え、包み要素の規則が外れたままになり得るため（上の変更で構造selectorの予備がなくなった） |
 
 不具合の修正（挙動の意図は変えないもの）:
@@ -115,7 +161,8 @@ CSSのうち、classの計画より広く一致するselectorとして次が残�
 - ツイート詳細の判定はパスに`/status/`を含むかだけで行う。
 - タグ付けはDOM変更が落ち着いてから200ms後に行う。CSSの多くの規則はclassとselectorの両方で書いているため、待ちの間も見た目は変わらない。
 - 主カラムがない画面との間を遷移すると、左ナビの位置が左寄せとXの標準の間で変わる。
-- E2Eのfixtureは移行元の観測に基づく再現で、次の点は実機で確かめていない: Xが1095px未満でサイドバーを290pxにすること、ナビの切り替えが1265pxであること、DMに主カラムがないこと、ログイン画面の構造、モーダルの構造。
+- E2Eのfixtureは、骨格（包み3段、ナビ列の左margin 60px、サイドバーのmargin-right 70px、ホームのタイムラインの枠）を2026年9月26日の実DOMに合わせ、それ以外は移行元の観測に基づく再現である。次の点は実機で確かめていない: Xが1095px未満でサイドバーを290pxにすること、ナビの切り替えが1265pxであること、アイコンのみ（88px）のナビ列の左margin、2180px以外の幅での包み1の幅とサイドバーのmargin、プロフィールと検索のタイムラインの枠、DMに主カラムがないこと、ログイン画面の構造、モーダルの構造。
+- 保存したDOMはscriptを含まないため、手元専用のE2Eでは画面幅を変えてもXの描き直しが起きない（ナビは275pxのまま）。1280px以下での結果は拡張のCSSと判定の確認であり、実機のXの見た目ではない。
 
 ## テスト
 
@@ -128,8 +175,11 @@ CSSのうち、classの計画より広く一致するselectorとして次が残�
 | 単体 | `tests/sites/x/content-css.test.ts` | 全規則が属性の下にあること、名前の一致、数値、直近の不具合の再発防止 |
 | E2E | `tests/e2e/x/x-layout.spec.ts` | 列の幅と位置、画面幅の往復、振動しないこと、ツイート内部の寸法、記事幅、main直下の構造で主カラムとサイドバーへ包み要素の規則が当たらないこと、x.comとtwitter.com |
 | E2E | `tests/e2e/x/x-lifecycle.spec.ts` | popupでのOFF→元のDOMとの一致→ON、状態表示、連打、SPA遷移、無限スクロール、初回描画の遅れ、ログイン・DM・モーダル |
+| E2E（手元専用） | `tests/e2e/x/x-snapshot.spec.ts` | 保存した実DOMを`https://x.com/home`などとして返し、2180px〜900pxの7つの幅で列の位置と幅、wide/compact、写真とアバターの寸法、横スクロール、OFFでのDOMの復元を実測する。環境変数`UIC_SNAPSHOT_DIR`（`uic-snap-x-home.html`と`uic-snap-x-status.html`を置いたフォルダ）がないときはskipする |
 
 fixture（`tests/e2e/x/fixtures/x-app.html`）は架空の内容で、実在のアカウントや投稿を含まない。
+
+手元専用のE2Eは、`npm run build`の後に`UIC_SNAPSHOT_DIR=<保存したDOMのフォルダ> npx playwright test tests/e2e/x/x-snapshot.spec.ts`で動かす。保存したDOMは、文字を`x`へ置き換え、画像を空にし、hrefを消し、style内の`url()`を`none`にし、ページが読み込んだCSSを`<style>`へ入れ、scriptを除いたものを使う。
 
 ## 手動実機確認
 
@@ -139,7 +189,7 @@ fixture（`tests/e2e/x/fixtures/x-app.html`）は架空の内容で、実在の�
 
 | # | 確認内容 | 期待 |
 |---|---|---|
-| 1 | ホーム（1920px） | 主カラムが左ナビとサイドバーの間いっぱいに広がる。左ナビは左端でXの幅（275px）のまま、サイドバーは350px、間は30px |
+| 1 | ホーム（1920px） | 主カラムとツイートが左ナビとサイドバーの間いっぱいに広がる。左ナビは左端でXの幅（ナビ列275px + 左余白60px）のまま、サイドバーは350px、間は30px、右端の余白は20px |
 | 2 | 画面幅を1920px→1280px→1200px→1050px→900px→1920pxと往復 | 1265px前後でナビが88px⇄275pxに切り替わる間も主カラムと重ならない。1050pxでは標準幅（600px）、900pxではサイドバーが消え主カラムが全幅 |
 | 3 | 1000〜1100pxで少しずつ幅を変え、止めて数秒待つ | 表示がちらつかない（wideとcompactが交互にならない）。このときXのサイドバーの標準の幅（OFF時）も記録する |
 | 4 | 写真1枚・複数枚、動画、GIF、リンクカード、引用ツイート、スレッド | 写真はXが決めた大きさのまま（幅0にならない）。動画とカードは本文列に合わせて広がる。引用ツイートのアバターが表示される。スレッドの連結線が細い線のまま |
