@@ -253,7 +253,7 @@ namespace XTestDom {
   }
 
   // Xのホーム画面の骨格（2026年9月の実DOM）。html > body > react-root > 行 > [header, main > 包み3段 > [主カラム, サイドバー]]。
-  // 主カラムの中は 中身のdiv > 最大幅600pxの枠 > タイムラインの区画 > 一覧。
+  // 主カラムの中は 中身のdiv（aria-label="Timeline: …"） > 最大幅600pxの枠 > タイムラインの区画 > 一覧。
   export interface XPage {
     readonly html: FakeElement;
     readonly body: FakeElement;
@@ -316,7 +316,10 @@ namespace XTestDom {
     const middleWrapper = outerWrapper.append(el("div", { class: "css-175oi2r" }));
     const innerWrapper = middleWrapper.append(el("div", { class: "css-175oi2r r-18u37iz" }));
     const primaryColumn = innerWrapper.append(el("div", { "data-testid": "primaryColumn", class: "css-175oi2r" }));
-    const primaryContent = primaryColumn.append(el("div", { tabindex: "0", class: "css-175oi2r" }));
+    // 実際のXは主カラム直下のdivへaria-label="Timeline: …"を付ける（sectionより外側で区画の候補に一致する）。
+    const primaryContent = primaryColumn.append(
+      el("div", { "aria-label": "Timeline: Your Home Timeline", tabindex: "0", class: "css-175oi2r" }),
+    );
     const timelineFrame = primaryContent.append(el("div", { class: "css-175oi2r r-1ye8kvj" }));
     const timeline = timelineFrame.append(el("section", { role: "region", class: "css-175oi2r" }));
     const timelineList = timeline.append(el("div", { "aria-label": "Timeline: Your Home Timeline" }));

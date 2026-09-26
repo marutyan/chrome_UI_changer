@@ -39,6 +39,23 @@ const SNAPSHOT_FILES: Record<keyof typeof SNAPSHOT_URLS, string> = {
   status: "uic-snap-x-status.html",
 };
 
+// 主カラム直下のdivへ戻すaria-label。実際のXはここへ"Timeline: …"を付けるが、スナップショットは属性を消しているため、
+// 配信するHTMLにだけ差し込む（ファイルは書き換えない）。sectionより外側で候補に一致する要素がある構造を再現するため。
+const TIMELINE_LABELS: Record<keyof typeof SNAPSHOT_URLS, string> = {
+  home: "Timeline: Your Home Timeline",
+  status: "Timeline: Conversation",
+};
+
+// 主カラム直下のdiv（保存時の形は<div tabindex="0" …>）へaria-labelを差し込んだHTMLを返す。
+// 見つからなければ例外にし、差し込めないまま進めない。
+function withTimelineLabel(html: string, label: string): string {
+  const pattern = /(data-testid="primaryColumn"><div) (tabindex="0")/;
+  if (!pattern.test(html)) {
+    throw new Error("スナップショットに主カラム直下のdiv[tabindex=0]がない");
+  }
+  return html.replace(pattern, `$1 aria-label="${label}" $2`);
+}
+
 // 実測する列。navは左ナビの列（header直下のdiv、Xが幅275pxと左margin 60pxを付ける）。
 const SNAPSHOT_COLUMNS = {
   header: 'header[role="banner"]',
@@ -125,7 +142,7 @@ test.describe("実DOMのスナップショット", () => {
   test.beforeEach(async ({ context }) => {
     const pages: Record<string, string> = {};
     for (const [name, url] of Object.entries(SNAPSHOT_URLS) as [keyof typeof SNAPSHOT_URLS, string][]) {
-      pages[url] = readFileSync(resolve(SNAPSHOT_DIR!, SNAPSHOT_FILES[name]), "utf8");
+      pages[url] = withTimelineLabel(readFileSync(resolve(SNAPSHOT_DIR!, SNAPSHOT_FILES[name]), "utf8"), TIMELINE_LABELS[name]);
     }
     await serveFixturePages(context, pages);
   });
@@ -139,6 +156,7 @@ test.describe("実DOMのスナップショット", () => {
     const page = await openX(context, controller, SNAPSHOT_URLS.home, { width: 2180, height: 1241 });
     const errors = collectExtensionErrors(page);
     const original = await domSnapshot(page);
+    await expect(page.locator('[data-testid="primaryColumn"] > div[aria-label*="Timeline"]')).toHaveCount(1);
 
     // OFFの寸法を各幅で読む。スナップショットはXの描き直しがないため、幅によらずXの2180px時の寸法になる。
     const offSizes = new Map<number, { photos: Size[]; avatars: Size[] }>();

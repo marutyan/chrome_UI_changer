@@ -46,7 +46,7 @@ body > div#react-root > div > div
         > div（包み2。flex-grow: 1）
           > div（包み3。横並び、justify-content: space-between、width: 100%。拡張がuic-x-main-rowを付ける）
             > div[data-testid="primaryColumn"]（max-width: 600px、左右の枠線1px）
-              > div[tabindex="0"]（固定ヘッダー、投稿欄、タイムラインを縦に積む）
+              > div[tabindex="0"][aria-label="Timeline: …"]（固定ヘッダー、投稿欄、タイムラインを縦に積む。aria-labelは実機で確認）
                 > div（固定ヘッダー。position: sticky）
                 > …（投稿欄）
                 > div（ホームだけ。max-width: 600px、margin: auto、width: 100%）
@@ -56,7 +56,7 @@ body > div#react-root > div > div
 
 - 包み1の1050pxは、主カラム600px + 間30px + サイドバー350px + サイドバーの右margin 70pxである。
 - ツイート詳細は同じ骨格で、`section[role="region"]`が`div[tabindex="0"]`の直下にある（最大幅600pxの枠がない）。
-- 保存したDOMでは`aria-label`がすべて消えているため、`div[aria-label*="Timeline"]`の候補は確かめていない。タイムラインは`section[role="region"]`で見つかる。
+- 保存したDOMでは`aria-label`がすべて消えている。2026年9月の実機（ホーム、innerWidth 2100px）では、主カラム直下の`div[tabindex="0"]`に`aria-label="Timeline: Your Home Timeline"`があり、`section[role="region"]`より外側で`div[aria-label*="Timeline"]`の候補に一致した。手元専用のE2Eは、配信するHTMLにだけこのaria-labelを差し込んで再現する。
 - ツイート内の写真枠（`data-testid="tweetPhoto"`）は2件とも動画のサムネイルだった。本文列の1件は、Xがinline styleの`max-width`（例: 234.812px）で幅を決める。カードのカルーセル内の1件は、カードの`padding-bottom: 66%`と枠の`aspect-ratio`で本文列の幅に合わせて伸びる。アバターは40px（引用内は24px）。
 
 統合時の実装とのずれと修正:
@@ -66,6 +66,7 @@ body > div#react-root > div > div
 | ホームのタイムラインの区画の親に、Xの`max-width: 600px`と`margin: auto`がある | 主カラムは1335pxに伸びるが、ツイートは600pxのまま中央に残った（本文が広がらない） | `uic-x-timeline-wrapper`を区画から主カラムまでの祖先にも付け、最大幅を外す |
 | 包み要素が3段ある（fixtureは2段） | 全段に`padding-right: 20px`が付き、右余白が60pxになった | 横並び・gap・右余白は主カラムの直接の親（`uic-x-main-row`）だけに付け、他の段は幅100%だけにする |
 | サイドバーにXの`margin-right: 70px`がある（fixtureは10px） | 右余白の合計が130pxになり、主カラムが判定の前提より110px狭かった（wideへ切り替わる幅で主カラムが500px） | wideではサイドバーの左右marginを0にする |
+| 主カラム直下のdivに`aria-label="Timeline: …"`がある（実機で判明） | 区画の候補を1つのselectorで探していたため、文書順で先に現れるこのdivが選ばれ、sectionとその親の最大幅600pxの枠にclassが付かなかった。実機のホーム（2100px）で主カラムは1365pxに伸びたが、ツイートは600pxのまま中央に残った | 候補を優先順（`section[role="region"]`が最優先）に1つずつ探す。さらに、最初のセル（`cellInnerDiv`）の祖先も主カラムまでたどって`uic-x-timeline-wrapper`を付け、どの候補を選んでも枠の最大幅が外れるようにする |
 | 左ナビのナビ列に`margin-left: 60px`がある（fixtureは0） | 左ナビの幅は335pxになる。拡張はheaderの幅を実測するため、判定は正しく動いていた | 期待値と境界の表を335pxに合わせた |
 
 修正後は、wideで主カラムの幅が判定の利用可能幅と一致する（2180pxで1445px、1456pxで721px）。
@@ -107,7 +108,7 @@ Xの実際のナビ幅での境界（画面幅）:
 | 主カラム | `flex: 1 1 0%`、`max-width: none`（伸びる） | `max-width: 600px` |
 | 右サイドバー | 350px固定、左右のmarginを0 | Xのまま |
 | 画面幅1000px以下 | サイドバーを`display: none`、主カラムを幅100% | サイドバーを隠す |
-| タイムラインの区画と、主カラムまでのその祖先（`.uic-x-timeline-wrapper`） | 幅100%、`max-width: 100%` | 同左 |
+| タイムラインの区画、最初のセルの祖先、それらから主カラムまでの祖先（`.uic-x-timeline-wrapper`） | 幅100%、`max-width: 100%` | 同左 |
 | ツイートのルート、本文、アクションバー、投稿欄 | 幅100%、本文の折り返し、アクションバーの均等配置 | 同左 |
 | 長文記事（`.uic-x-article`など） | `max-width: 950px` | 同左 |
 
@@ -118,10 +119,10 @@ html、body、行、mainには`overflow-x: clip`を付け、横スクロール�
 ## selector方針
 
 - XはReact Native for Webで描画され、`css-175oi2r`や`r-18u37iz`のようなclass名はdeployごとに変わる。これらは使わない。深い子セレクタや`nth-child`、表示文言にも依存しない。
-- 使うのは`data-testid`（`primaryColumn`、`sidebarColumn`、`cellInnerDiv`、`tweet`、`tweetText`、記事の候補）と、ARIA属性（`main[role="main"]`、`header[role="banner"]`、`section[role="region"]`、`aria-label*="Timeline"`）だけである。候補が複数ある対象はカンマ区切りで並べる。
+- 使うのは`data-testid`（`primaryColumn`、`sidebarColumn`、`cellInnerDiv`、`tweet`、`tweetText`、記事の候補）と、ARIA属性（`main[role="main"]`、`header[role="banner"]`、`section[role="region"]`、`aria-label*="Timeline"`）だけである。候補が複数ある対象はカンマ区切りで並べる。ただしタイムラインの区画は、外側の要素が文書順で先に選ばれないよう、優先順の配列（`SELECTORS.TIMELINE_CONTAINERS`）で1つずつ探す。
 - 主カラムがない画面（ログイン、読み込み中、DMなど）では属性もclassも付けない。CSSは属性の下にしか効かないため、その画面は完全にXの標準表示になる。
 - ツイート内部で付けるclassは、ツイートのルート（`uic-x-tweet`）と最初の本文（`uic-x-tweet-text`）だけである。
-- 主カラムの中で付けるclassは、主カラム自身と、タイムラインの区画から主カラムまでの祖先（`uic-x-timeline-wrapper`）だけである。主カラム直下のdivを一律に広げる構造selectorは使わない。
+- 主カラムの中で付けるclassは、主カラム自身と、タイムラインの区画・最初のセルから主カラムまでの祖先（`uic-x-timeline-wrapper`）だけである。主カラム直下のdivを一律に広げる構造selectorは使わない。
 - selectorを変えるときは`x-dom.ts`だけを直し、`tests/sites/x/layout-targets.test.ts`に偽物のDOMでの例を足す。CSSのclass名と属性名が`x-dom.ts`と一致することは単体テストが確かめる。
 
 ## 移行元から変えた挙動
@@ -161,7 +162,7 @@ CSSのうち、classの計画より広く一致するselectorとして次が残�
 - ツイート詳細の判定はパスに`/status/`を含むかだけで行う。
 - タグ付けはDOM変更が落ち着いてから200ms後に行う。CSSの多くの規則はclassとselectorの両方で書いているため、待ちの間も見た目は変わらない。
 - 主カラムがない画面との間を遷移すると、左ナビの位置が左寄せとXの標準の間で変わる。
-- E2Eのfixtureは、骨格（包み3段、ナビ列の左margin 60px、サイドバーのmargin-right 70px、ホームのタイムラインの枠）を2026年9月26日の実DOMに合わせ、それ以外は移行元の観測に基づく再現である。次の点は実機で確かめていない: Xが1095px未満でサイドバーを290pxにすること、ナビの切り替えが1265pxであること、アイコンのみ（88px）のナビ列の左margin、2180px以外の幅での包み1の幅とサイドバーのmargin、プロフィールと検索のタイムラインの枠、DMに主カラムがないこと、ログイン画面の構造、モーダルの構造。
+- E2Eのfixtureは、骨格（包み3段、ナビ列の左margin 60px、サイドバーのmargin-right 70px、ホームのタイムラインの枠、主カラム直下のdivのaria-label）を2026年9月の実DOMと実機に合わせ、それ以外は移行元の観測に基づく再現である。次の点は実機で確かめていない: Xが1095px未満でサイドバーを290pxにすること、ナビの切り替えが1265pxであること、アイコンのみ（88px）のナビ列の左margin、2180px以外の幅での包み1の幅とサイドバーのmargin、プロフィールと検索のタイムラインの枠（あっても最初のセルの祖先として外れる想定）、ホーム以外の画面の主カラム直下のaria-labelの文言、DMに主カラムがないこと、ログイン画面の構造、モーダルの構造。
 - 保存したDOMはscriptを含まないため、手元専用のE2Eでは画面幅を変えてもXの描き直しが起きない（ナビは275pxのまま）。1280px以下での結果は拡張のCSSと判定の確認であり、実機のXの見た目ではない。
 
 ## テスト

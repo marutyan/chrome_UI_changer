@@ -38,7 +38,6 @@ namespace UiChanger.X {
     const { mainRegion, primaryColumn, sidebarColumn, header } = roots;
     const tweets = Array.from(mainRegion.querySelectorAll(SELECTORS.TWEET));
     const articles = Array.from(mainRegion.querySelectorAll(SELECTORS.ARTICLE));
-    const timeline = primaryColumn.querySelector(SELECTORS.TIMELINE_CONTAINER);
     const appRow = header === null ? null : findAppRow(header, mainRegion);
     const mainWrappers = findWrappersBetween(mainRegion, primaryColumn);
 
@@ -49,7 +48,7 @@ namespace UiChanger.X {
       [CLASS_NAMES.MAIN_ROW, mainWrappers.slice(0, 1)],
       [CLASS_NAMES.PRIMARY_COLUMN, [primaryColumn]],
       [CLASS_NAMES.SIDEBAR_COLUMN, sidebarColumn === null ? [] : [sidebarColumn]],
-      [CLASS_NAMES.TIMELINE_WRAPPER, timeline === null ? [] : [timeline, ...findWrappersBetween(primaryColumn, timeline)]],
+      [CLASS_NAMES.TIMELINE_WRAPPER, findTimelineWrappers(primaryColumn)],
       [CLASS_NAMES.TWEET, tweets],
       [
         CLASS_NAMES.TWEET_TEXT,
@@ -61,6 +60,33 @@ namespace UiChanger.X {
       // ツイート詳細（/status/）の間だけ付ける。他の画面へ遷移したら外す。
       [CLASS_NAMES.STATUS_DETAIL, pathname.includes("/status/") ? [primaryColumn] : []],
     ]);
+  }
+
+  // タイムラインの区画を候補の優先順に探す。どの候補にも一致しなければnull。
+  export function findTimelineContainer(primaryColumn: Element): Element | null {
+    for (const selector of SELECTORS.TIMELINE_CONTAINERS) {
+      const found = primaryColumn.querySelector(selector);
+      if (found !== null) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  // 主カラムの中で最大幅を外す要素を、内側から順に重複なく返す。最初のセルの祖先（セル自身は含まない）と、
+  // タイムラインの区画とその祖先を、主カラムの手前まで集める。Xの最大幅600pxの枠は区画の外側にも内側にもなり得るため
+  // （ホームでは区画の親、候補の優先順が崩れた場合は選んだ要素の内側）、両方からたどってどちらでも外れるようにする。
+  export function findTimelineWrappers(primaryColumn: Element): Element[] {
+    const wrappers = new Set<Element>();
+    const firstCell = primaryColumn.querySelector(SELECTORS.TIMELINE_CELL);
+    if (firstCell !== null) {
+      findWrappersBetween(primaryColumn, firstCell).forEach((element) => wrappers.add(element));
+    }
+    const timeline = findTimelineContainer(primaryColumn);
+    if (timeline !== null) {
+      [timeline, ...findWrappersBetween(primaryColumn, timeline)].forEach((element) => wrappers.add(element));
+    }
+    return [...wrappers];
   }
 
   // innerからouterまでの間にある中間の包み要素を、内側から順に返す（innerとouterは含まない）。
