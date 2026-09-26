@@ -7,13 +7,17 @@ namespace UiChanger.X {
     HEADER: 'header[role="banner"]',
     PRIMARY_COLUMN: 'div[data-testid="primaryColumn"]',
     SIDEBAR_COLUMN: 'div[data-testid="sidebarColumn"]',
-    // タイムラインの区画。画面や言語で候補が変わるため複数を並べ、主カラム内で最初に見つかったものを使う。
-    TIMELINE_CONTAINER: [
+    // タイムラインの区画の候補を優先順に並べる。主カラム内で前の候補から順に探し、最初に見つかった候補を使う。
+    // 1つのselectorへまとめると文書順で最初の要素が選ばれ、実際のXではsectionより外側（主カラム直下）の
+    // div[aria-label="Timeline: …"]が先に選ばれるため、sectionを最優先にして候補ごとに探す。
+    TIMELINE_CONTAINERS: [
       'section[role="region"]',
+      'div[data-testid="primaryColumn"] section',
       'div[aria-label*="Timeline" i]',
       'div[aria-label*="タイムライン" i]',
-      'div[data-testid="primaryColumn"] section',
-    ].join(","),
+    ],
+    // タイムラインのセル。区画の中の最大幅の枠を、区画の選び方によらず外すため、セルの祖先もたどる。
+    TIMELINE_CELL: '[data-testid="cellInnerDiv"]',
     TWEET: 'article[data-testid="tweet"]',
     TWEET_TEXT: 'div[data-testid="tweetText"]',
     // 長文記事（X Articles、note）。A/Bテストで並行運用される候補をまとめる。
@@ -43,7 +47,7 @@ namespace UiChanger.X {
     MAIN_ROW: "uic-x-main-row",
     PRIMARY_COLUMN: "uic-x-primary-column",
     SIDEBAR_COLUMN: "uic-x-sidebar-column",
-    // タイムラインの区画と、主カラムまでのその祖先。Xが途中の要素へ付ける最大幅600pxを外すため、祖先にも付ける。
+    // タイムラインの区画、最初のセルの祖先、それらから主カラムまでの祖先。Xが途中の要素へ付ける最大幅600pxを外すため、祖先にも付ける。
     TIMELINE_WRAPPER: "uic-x-timeline-wrapper",
     TWEET: "uic-x-tweet",
     TWEET_TEXT: "uic-x-tweet-text",

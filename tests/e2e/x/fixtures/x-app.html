@@ -4,7 +4,7 @@
   header[role=banner]、main[role=main]、primaryColumn、sidebarColumn、cellInnerDiv、ツイートのarticle、
   写真・動画・カード・引用・アバター・連結線）を、2026年9月時点の移行元の観測に合わせて再現する。
   骨格（左ナビ列の左margin 60px、mainから主カラムまでの包み3段、サイドバーのmargin-right 70px、
-  ホームのタイムラインの区画を囲む最大幅600pxの枠）は、2026年9月26日に保存した実DOM（2180px幅）の構造に合わせた。
+  ホームのタイムラインの区画を囲む最大幅600pxの枠、主カラム直下のdivのaria-label="Timeline: …"）は、2026年9月26日に保存した実DOM（2180px幅）の構造に合わせた。
   本文、名前、画像は架空で、実在のアカウントや投稿を含まない。
   Xと同じく画面幅に応じた列幅の切り替え（ナビ275px⇄88px、サイドバー350px⇄290px、1000px未満でサイドバーなし）と、
   SPA遷移、無限スクロールによるセル追加をこのページ自身のscriptで行う。テストはwindow.fixtureAppを操作する。
@@ -369,11 +369,17 @@
     return route !== "messages" && route !== "settings" && columnWidths().sidebarPx > 0 && !state.sidebarForcedHidden;
   }
 
+  // 主カラム直下のdivのaria-label。実際のXはここへ"Timeline: …"を付け、sectionより外側で区画の候補に一致する（2026年9月の実機）。
+  // ホーム以外の文言は未観測のため、架空の文言にする。
+  function primaryContentLabel(route) {
+    return route === "home" ? "Timeline: Your Home Timeline" : `Timeline: Fixture ${route}`;
+  }
+
   // 主カラムの行の中身（主カラムと右側）を1つの文字列で作る。
   function mainRowMarkup(route) {
     if (route === "messages") return messagesContent();
     const primaryStyle = route === "settings" ? ' style="max-width: 390px;"' : "";
-    return `<div data-testid="primaryColumn" class="css-175oi2r r-kemksi r-1kqtdi0 r-f8sm7e r-13qz1uu r-1ye8kvj"${primaryStyle}><div class="css-175oi2r" data-fixture="primary-content">${routes[route]()}</div></div>`
+    return `<div data-testid="primaryColumn" class="css-175oi2r r-kemksi r-1kqtdi0 r-f8sm7e r-13qz1uu r-1ye8kvj"${primaryStyle}><div aria-label="${primaryContentLabel(route)}" tabindex="0" class="css-175oi2r" data-fixture="primary-content">${routes[route]()}</div></div>`
       + (route === "settings" ? settingsDetail() : wantsSidebar(route) ? sidebar(columnWidths().sidebarPx) : "");
   }
 
@@ -480,7 +486,11 @@
       reactRoot.innerHTML = appMarkup(route);
     } else {
       renderMainRow();
-      if (route !== "messages") q('[data-fixture="primary-content"]').innerHTML = routes[route]();
+      if (route !== "messages") {
+        const content = q('[data-fixture="primary-content"]');
+        content.setAttribute("aria-label", primaryContentLabel(route));
+        content.innerHTML = routes[route]();
+      }
       q("#layers").innerHTML = layerMarkup(location.pathname);
     }
     renderNav();

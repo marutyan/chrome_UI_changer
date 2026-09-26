@@ -1,4 +1,4 @@
-// 探索（findLayoutRoots、planTags、findWrappersBetween）とDOM変更の判定（isStructuralMutation、PageChangeClassifier）の単体テスト。
+// 探索（findLayoutRoots、planTags、findTimelineContainer、findWrappersBetween）とDOM変更の判定（isStructuralMutation、PageChangeClassifier）の単体テスト。
 // 移行元tests/selectors.test.tsを移植し、移行元の不具合の再発防止を足す。
 namespace XLayoutTargetsTests {
   const test = require("node:test");
@@ -71,8 +71,13 @@ namespace XLayoutTargetsTests {
     assert.deepEqual(planned(plan, "uic-x-main-row"), [page.innerWrapper]);
     assert.deepEqual(planned(plan, "uic-x-primary-column"), [page.primaryColumn]);
     assert.deepEqual(planned(plan, "uic-x-sidebar-column"), [page.sidebarColumn]);
-    // 区画から主カラムまでの祖先にも付け、Xが途中の枠へ付ける最大幅600pxを外せるようにする。
-    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [page.timeline, page.timelineFrame, page.primaryContent]);
+    // セルと区画から主カラムまでの祖先にも付け、Xが途中の枠へ付ける最大幅600pxを外せるようにする。
+    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [
+      page.timelineList,
+      page.timeline,
+      page.timelineFrame,
+      page.primaryContent,
+    ]);
     assert.deepEqual(planned(plan, "uic-x-tweet"), [tweet]);
     assert.deepEqual(planned(plan, "uic-x-tweet-text"), [tweet.querySelector('div[data-testid="tweetText"]')]);
     assert.deepEqual(planned(plan, "uic-x-article"), [article]);
@@ -137,6 +142,31 @@ namespace XLayoutTargetsTests {
     const plan = X.planTags(X.findLayoutRoots(asRoot(html))!, "/home");
     assert.deepEqual(planned(plan, "uic-x-main-wrapper"), []);
     assert.deepEqual(planned(plan, "uic-x-main-row"), []);
+  });
+
+  test("findTimelineContainer: sectionより外側にaria-label付きのdivがあっても、sectionを選ぶ", () => {
+    // 1つのselectorで探すと文書順で外側のdivが選ばれ、sectionの親の最大幅600pxの枠が残った（2026年9月の実機）。
+    const page = buildXHome(0);
+    assert.equal(X.findTimelineContainer(asElement(page.primaryColumn)), page.timeline);
+  });
+
+  test("planTags: sectionがなくaria-label付きのdivだけが候補でも、セルの祖先から内側の最大幅の枠を拾う", () => {
+    const html = el("html");
+    const primary = html.append(el("main", { role: "main" })).append(el("div")).append(el("div", { "data-testid": "primaryColumn" }));
+    const labeled = primary.append(el("div", { "aria-label": "Timeline: Search timeline" }));
+    const frame = labeled.append(el("div", { class: "r-1ye8kvj" }));
+    const list = frame.append(el("div"));
+    list.append(buildTweet("search").cell);
+    const plan = X.planTags(X.findLayoutRoots(asRoot(html))!, "/search");
+    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [list, frame, labeled]);
+  });
+
+  test("planTags: タイムラインの区画もセルもない画面では、タイムラインの枠を割り当てない", () => {
+    const html = el("html");
+    const primary = html.append(el("main", { role: "main" })).append(el("div")).append(el("div", { "data-testid": "primaryColumn" }));
+    primary.append(el("div")).append(el("div", { role: "tablist" }));
+    const plan = X.planTags(X.findLayoutRoots(asRoot(html))!, "/settings/account");
+    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), []);
   });
 
   test("planTags: タイムラインの区画が主カラム直下なら（ツイート詳細の実DOM）、区画だけに割り当てる", () => {
