@@ -1,5 +1,239 @@
 /*
- * 仮実装: X用のCSS。移植担当が移行元のcontent.cssを基に置き換える。
- * このファイルはmanifestにより対象ページへ常に注入されるため、
- * すべての規則をレイアウト実装がhtml要素へ付ける属性の下に置き、OFFのときに何も効かないようにする。
+ * X用のCSS。manifestにより対象ページへ常に注入されるため、すべての規則を
+ * html[data-uic-x-enabled="true"]の下に置き、OFFのとき（属性がないとき）に何も効かないようにする。
+ * 属性名とclass名の正はsrc/sites/x/x-dom.ts、350px・30pxの正はsrc/sites/x/layout-mode.ts。
+ * 値を変えるときは両方をそろえる（単体テストが一致を確かめる）。
  */
+
+html[data-uic-x-enabled="true"] {
+  --uic-x-sidebar-width: 350px;
+  --uic-x-gap: 30px;
+}
+
+/* 画面全体の横スクロールを防止
+   ※ overflow: clip は scroll container を生成しないため、Xの仮想スクロール (window.scrollY) を阻害しない */
+html[data-uic-x-enabled="true"],
+html[data-uic-x-enabled="true"] body,
+html[data-uic-x-enabled="true"] .uic-x-app-row,
+html[data-uic-x-enabled="true"] main[role="main"] {
+  overflow-x: clip !important;
+}
+
+/* ==========================================================================
+   1. 画面構造の相対配置と左右パネルの固定 (ズームイン・アウト時のパネル移動・崩れを防止)
+   ========================================================================== */
+
+/* 最上位 App Row: 横並び flex */
+html[data-uic-x-enabled="true"] .uic-x-app-row {
+  display: flex !important;
+  flex-direction: row !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+/* 左ナビ (header): 幅は X のナビ列（ラベル付き 275px / アイコンのみ 88px、左余白 60px）の内容幅に任せ、
+   伸長だけを止めて左端に固定する。固定 px で上書きすると X の列幅と食い違い、ナビが主カラムに重なる。
+   align-items は X 標準の flex-end のまま、ナビ列を main の左隣に寄せる */
+html[data-uic-x-enabled="true"] header[role="banner"] {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+}
+
+/* X はナビ列（header 直下の div）の幅を 200ms かけて 88px ⇄ 275px に切り替える。
+   header の幅がこの列に追従する本レイアウトでは、遷移中だけナビが主カラムに重なるため遷移を止める */
+html[data-uic-x-enabled="true"] header[role="banner"] > div {
+  transition: none !important;
+}
+
+/* 左ナビ内部リンク・コンテナのテキスト見切れ防止 */
+html[data-uic-x-enabled="true"] header[role="banner"] nav a,
+html[data-uic-x-enabled="true"] header[role="banner"] nav a > div {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* メイン領域 (main): 残りの横幅を全幅活用 (相対値 flex) */
+html[data-uic-x-enabled="true"] main[role="main"] {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Wideモード時: メインラッパーを全幅展開 (右端に20pxパディングを確保し、右パネルの画面外はみ出しを防止) */
+html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
+  :where(
+    main[role="main"] > div,
+    .uic-x-main-wrapper
+  ) {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  gap: var(--uic-x-gap, 30px) !important;
+  padding-right: 20px !important;
+  box-sizing: border-box !important;
+}
+
+/* Wideモード時の中央タイムライン:
+   flex: 1 1 0% により、左ナビと右サイドバーの間の空間に合わせて伸縮 */
+html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
+  :where(
+    div[data-testid="primaryColumn"],
+    .uic-x-primary-column
+  ) {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Wideモード時の右サイドバー: 幅350pxを固定維持し右端へ固定配置 */
+html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
+  :where(
+    div[data-testid="sidebarColumn"],
+    .uic-x-sidebar-column
+  ) {
+  width: var(--uic-x-sidebar-width, 350px) !important;
+  min-width: var(--uic-x-sidebar-width, 350px) !important;
+  max-width: var(--uic-x-sidebar-width, 350px) !important;
+  flex: 0 0 var(--uic-x-sidebar-width, 350px) !important;
+  box-sizing: border-box !important;
+}
+
+/* ズームイン時・小画面時 (1000px以下):
+   右サイドバーを自動非表示にし、タイムラインを100%全幅にして衝突・横スクロールを防止 */
+@media (max-width: 1000px) {
+  html[data-uic-x-enabled="true"]
+    :where(
+      div[data-testid="sidebarColumn"],
+      .uic-x-sidebar-column
+    ) {
+    display: none !important;
+  }
+
+  html[data-uic-x-enabled="true"]
+    :where(
+      div[data-testid="primaryColumn"],
+      .uic-x-primary-column
+    ) {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+/* Compactモード時 (ズームイン時・小画面時):
+   最大幅を600pxに制限し、標準のレイアウト幅を維持 */
+html[data-uic-x-enabled="true"][data-uic-x-layout="compact"]
+  :where(
+    div[data-testid="primaryColumn"],
+    .uic-x-primary-column
+  ) {
+  max-width: 600px !important;
+}
+
+/* ==========================================================================
+   2. タイムライン内部コンテナの全幅展開
+   ========================================================================== */
+
+/* X はツイート内部（メディア・引用・本文列）の幅を自身で計算するため、
+   拡張はカラム幅のみを変更し、ツイート内部の幅・配置の上書きは行わない */
+
+/* タイムライン内のコンテナ・ツイート自体の幅を 100% に統一 */
+html[data-uic-x-enabled="true"]
+  :where(
+    .uic-x-timeline-wrapper,
+    div[data-testid="primaryColumn"] section,
+    div[data-testid="cellInnerDiv"],
+    article[data-testid="tweet"],
+    .uic-x-tweet
+  ) {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* ピルボタンの保護 */
+html[data-uic-x-enabled="true"] [data-testid="pillLabel"],
+html[data-uic-x-enabled="true"] button:has([data-testid="pillLabel"]) {
+  width: auto !important;
+  max-width: none !important;
+  pointer-events: auto !important;
+}
+
+/* ツイート本文テキスト */
+html[data-uic-x-enabled="true"]
+  :where(
+    div[data-testid="tweetText"],
+    .uic-x-tweet-text
+  ) {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-wrap: break-word !important;
+  word-break: break-word !important;
+  box-sizing: border-box !important;
+}
+
+/* ツイート下部アクションバー (返信・リポスト・いいね等のアイコン列) の均等配置 */
+html[data-uic-x-enabled="true"]
+  article[data-testid="tweet"] div[role="group"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+}
+
+/* ==========================================================================
+   3. 投稿ボックス (Composer)
+   ========================================================================== */
+
+/* 投稿ボックス (Composer) */
+html[data-uic-x-enabled="true"]
+  div[data-testid="tweetTextarea_0"],
+html[data-uic-x-enabled="true"]
+  div[data-testid="toolBar"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* ==========================================================================
+   4. 記事表示（X Articles / note / status詳細）のスペース拡大
+   ========================================================================== */
+
+html[data-uic-x-enabled="true"]
+  :where(
+    article[data-testid="article"],
+    div[data-testid="article-container"],
+    div[data-testid="twitter-article"],
+    div[data-testid="articleDraft"],
+    div[data-testid="note"],
+    .uic-x-article,
+    .uic-x-status-detail
+  ) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 950px !important;
+}
+
+html[data-uic-x-enabled="true"]
+  :where(
+    .uic-x-article-content,
+    .uic-x-article p,
+    .uic-x-article div
+  ) {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
