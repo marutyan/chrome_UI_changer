@@ -58,35 +58,45 @@ for (const origin of X_ORIGINS) {
     const errors = collectExtensionErrors(page);
     await expectLayoutMode(page, "wide");
 
-    // 1920px: ナビ275px。主カラム = 1920 - 275 - 右余白40（包み2段） - 30 - 350 - サイドバーの右margin 10 = 1215px。
+    // 1920px: 左ナビ = ナビ列275px + 左margin 60px = 335px。
+    // 主カラム = 1920 - 335 - 行の右余白20 - 30 - 350 = 1185px（Xのサイドバーのmargin-right 70pxはwideで0にする）。
     let columns = await readColumns(page);
-    expect(columns.header.width).toBe(275);
+    expect(columns.header.width).toBe(335);
     expect(columns.navFixed.width).toBe(275);
     expectNavDocked(columns);
     expect(columns.sidebar?.width).toBe(350);
-    expect(columns.primary.width).toBe(1215);
+    expect(columns.primary.width).toBe(1185);
     expect(columns.sidebar!.left - columns.primary.right).toBe(30);
-    expect(columns.sidebar!.right).toBe(1870);
+    expect(columns.sidebar!.right).toBe(1900);
+    // ホームのタイムラインはXの最大幅600pxの枠の中にあるが、枠ごと主カラムの幅いっぱい（左右の枠線1pxずつを除く）に広がる。
+    const timeline = await boxes(page, {
+      frame: '[data-fixture="timeline-frame"]',
+      section: '[data-testid="primaryColumn"] section[role="region"]',
+      tweet: '[data-testid="primaryColumn"] article[data-testid="tweet"]',
+    });
+    expect(timeline.frame?.width).toBe(1183);
+    expect(timeline.section?.width).toBe(1183);
+    expect(timeline.tweet?.width).toBe(1183);
     expect(await hasHorizontalScroll(page)).toBe(false);
 
-    // 1200px: Xはナビを88pxにする。主カラム = 1200 - 88 - 40 - 30 - 350 - 10 = 682px。
+    // 1200px: Xはナビを88px（左margin 0）にする。主カラム = 1200 - 88 - 20 - 30 - 350 = 712px。
     await resize(page, 1200);
     await expectLayoutMode(page, "wide");
     columns = await readColumns(page);
     expect(columns.header.width).toBe(88);
     expectNavDocked(columns);
     expect(columns.sidebar?.width).toBe(350);
-    expect(columns.primary.width).toBe(682);
+    expect(columns.primary.width).toBe(712);
     expect(columns.sidebar!.left - columns.primary.right).toBe(30);
     expect(await hasHorizontalScroll(page)).toBe(false);
 
-    // 900px（1000px以下）: サイドバーなしで主カラムを全幅（900 - 88 - 40 = 772px）にする。
+    // 900px（1000px以下）: サイドバーなしで主カラムを全幅（900 - 88 - 20 = 792px）にする。
     await resize(page, 900);
     await expectLayoutMode(page, "wide");
     columns = await readColumns(page);
     expect(columns.sidebar).toBeNull();
     expectNavDocked(columns);
-    expect(columns.primary.width).toBe(772);
+    expect(columns.primary.width).toBe(792);
     expect(await hasHorizontalScroll(page)).toBe(false);
 
     // 1050px: 利用可能幅562pxでcompact。主カラムはXの標準の600px、サイドバーはXの290pxのまま。
@@ -111,18 +121,20 @@ test("1000px以下のCSSは、Xがサイドバーを残していても隠す", a
   await expect(sidebar).toBeHidden();
   await expectLayoutMode(page, "wide");
   const columns = await readColumns(page);
-  expect(columns.primary.width).toBe(1000 - 88 - 40);
+  expect(columns.primary.width).toBe(1000 - 88 - 20);
   expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
 test("画面幅を往復してもヒステリシスどおりにwide/compactを切り替える", async ({ context, extensionId }) => {
   const controller = await openController(context, extensionId);
   const page = await openX(context, controller, `https://x.com${X_PATHS.home}`, { width: 1280 });
-  // 初回はcompactから判定する。ナビ275px: 利用可能幅 1280 - 675 = 605px < 610px。
+  // 初回はcompactから判定する。左ナビ335px（ナビ列275px + 左margin 60px）: 利用可能幅 1280 - 735 = 545px < 610px。
   const steps: [number, "wide" | "compact"][] = [
     [1280, "compact"],
-    [1290, "wide"], // 615px
-    [1280, "wide"], // 605px ≥ 590px（wideを維持）
+    [1350, "wide"], // 615px
+    [1330, "wide"], // 595px ≥ 590px（wideを維持）
+    [1320, "compact"], // 585px
+    [1340, "compact"], // 605px < 610px（compactを維持）
     [1050, "compact"], // ナビ88px: 562px
     [1090, "compact"], // 602px < 610px（compactを維持）
     [1100, "wide"], // 612px
@@ -234,7 +246,7 @@ test("長文記事は950pxまで広げ、ツイート詳細の主カラムは伸
 
   await fixtureCall(page, "navigate", X_PATHS.status);
   await expect(page.locator('[data-testid="primaryColumn"]')).toHaveClass(/uic-x-status-detail/);
-  expect((await readColumns(page)).primary.width).toBe(1215);
+  expect((await readColumns(page)).primary.width).toBe(1185);
 });
 
 test("主カラムとサイドバーがmain直下にある構造でも、それらへ包み要素用の横並び・gap・paddingを当てない", async ({

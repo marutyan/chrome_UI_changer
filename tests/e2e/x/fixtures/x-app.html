@@ -3,6 +3,8 @@
   X（x.com / twitter.com）のE2E用fixture。実際のXのDOM構造（React Native for Webの入れ子のdiv、
   header[role=banner]、main[role=main]、primaryColumn、sidebarColumn、cellInnerDiv、ツイートのarticle、
   写真・動画・カード・引用・アバター・連結線）を、2026年9月時点の移行元の観測に合わせて再現する。
+  骨格（左ナビ列の左margin 60px、mainから主カラムまでの包み3段、サイドバーのmargin-right 70px、
+  ホームのタイムラインの区画を囲む最大幅600pxの枠）は、2026年9月26日に保存した実DOM（2180px幅）の構造に合わせた。
   本文、名前、画像は架空で、実在のアカウントや投稿を含まない。
   Xと同じく画面幅に応じた列幅の切り替え（ナビ275px⇄88px、サイドバー350px⇄290px、1000px未満でサイドバーなし）と、
   SPA遷移、無限スクロールによるセル追加をこのページ自身のscriptで行う。テストはwindow.fixtureAppを操作する。
@@ -32,6 +34,7 @@
   .r-1g40b8q { z-index: 3; }
   .r-1wtj0ep { justify-content: space-between; }
   .r-1ye8kvj { max-width: 600px; }
+  .r-margin-auto { margin-left: auto; margin-right: auto; }
   .r-1wbh5a2 { flex-shrink: 1; }
   .r-1pi2tsx { height: 100%; }
   .r-1awozwy { align-items: center; }
@@ -218,7 +221,8 @@
       return stickyHeader(`<div class="css-175oi2r r-18u37iz" role="tablist"><a class="css-175oi2r r-tab" role="tab" href="/home">For you</a><a class="css-175oi2r r-tab" role="tab" href="/home">Following</a></div>`)
         + `<div class="css-175oi2r r-pill-holder"><button class="r-pill" type="button"><span data-testid="pillLabel">Show 5 posts</span></button></div>`
         + `<div class="css-175oi2r" style="padding: 12px 16px;" data-fixture="inline-composer"><div class="css-175oi2r" data-testid="tweetTextarea_0" role="textbox" contenteditable="true" style="min-height: 28px;">What is happening?!</div><div class="css-175oi2r r-18u37iz" data-testid="toolBar" style="justify-content: space-between;"><span>media</span><button type="button">Post</button></div></div>`
-        + timeline("Your Home Timeline", feedCells(10));
+        // 実際のXはホームのタイムラインの区画を、max-width: 600pxとmargin: autoの枠で囲む。
+        + `<div class="css-175oi2r r-margin-auto r-13qz1uu r-1ye8kvj" data-fixture="timeline-frame">${timeline("Your Home Timeline", feedCells(10))}</div>`;
     },
     status() {
       return stickyHeader(`<div class="css-175oi2r" style="padding: 16px;"><h2>Post</h2></div>`)
@@ -268,10 +272,11 @@
       + `<a href="/compose/post" data-testid="SideNav_NewTweet_Button" role="link" class="css-175oi2r r-sdzlij" style="margin-top: 16px; padding: 12px; background: #eff3f4; color: #0f1419; align-items: center;">${iconOnly ? "+" : "Post"}</a>`;
   }
 
+  // 左ナビ。実際のXはラベル付き（275px）のナビ列へ左margin 60pxを付ける。アイコンのみ（88px）のmarginは未観測のため0にする。
   function header(navPx) {
     const iconOnly = navPx < 275;
     return `<header role="banner" class="css-175oi2r r-1g40b8q r-obd0qt r-16y2uox">
-      <div class="css-175oi2r r-nav-column" data-fixture="nav-column" style="width: ${navPx}px;">
+      <div class="css-175oi2r r-nav-column" data-fixture="nav-column" style="width: ${navPx}px; margin-left: ${navMarginPx(navPx)}px;">
         <div class="css-175oi2r r-nav-fixed" data-fixture="nav-fixed" style="width: ${navPx}px;">
           <div class="css-175oi2r"><h1 role="heading" style="margin: 8px 12px;"><a href="/home" aria-label="X" role="link">X</a></h1>
           <nav aria-label="Primary" role="navigation" class="css-175oi2r" data-fixture="nav" data-icon-only="${iconOnly}">${navItems(iconOnly)}</nav></div>
@@ -279,8 +284,18 @@
       </div></header>`;
   }
 
+  // 左ナビ列の左margin。
+  function navMarginPx(navPx) {
+    return navPx >= 275 ? 60 : 0;
+  }
+
+  // サイドバーの右margin。実際のXは350pxのとき70px（2180px幅で観測）。290pxのときは未観測のため移行元の観測どおり10pxにする。
+  function sidebarMarginPx(widthPx) {
+    return widthPx >= 350 ? 70 : 10;
+  }
+
   function sidebar(widthPx) {
-    return `<div data-testid="sidebarColumn" class="css-175oi2r" data-fixture="sidebar" style="width: ${widthPx}px; margin-right: 10px;">
+    return `<div data-testid="sidebarColumn" class="css-175oi2r" data-fixture="sidebar" style="width: ${widthPx}px; margin-right: ${sidebarMarginPx(widthPx)}px;">
       <div class="css-175oi2r r-sidebar-inner">
         <form role="search" class="css-175oi2r r-sdzlij" style="border: 1px solid #2f3336; padding: 10px 16px;"><input data-testid="SearchBox_Search_Input" aria-label="Search query" placeholder="Search"></form>
         <div class="css-175oi2r r-sidebar-box" aria-label="Timeline: Trending now"><h2>What’s happening</h2><div data-testid="trend">Fixture trend</div></div>
@@ -340,11 +355,12 @@
       navPx: width >= 1265 ? 275 : 88,
       // 1000px未満ではサイドバーを描かない。1095px未満では290pxにする。
       sidebarPx: width < 1000 ? 0 : width < 1095 ? 290 : 350,
-      mainOuterPx: width < 1000 ? 600 : width < 1095 ? 920 : 990,
+      // 外側の包み要素の幅。1050px = 主カラム600 + 間30 + サイドバー350 + 右margin 70（2180px幅で観測）。
+      mainOuterPx: width < 1000 ? 600 : width < 1095 ? 920 : 1050,
     };
   }
 
-  // 主カラムの外側の幅。DMと設定は2つのsectionを並べるため、画面幅によらず990pxにする。
+  // 主カラムの外側の幅。DMと設定は2つのsectionを並べるため、画面幅によらず990pxにする（未観測）。
   function mainOuterWidth(route) {
     return route === "messages" || route === "settings" ? 990 : columnWidths().mainOuterPx;
   }
@@ -368,7 +384,7 @@
         ${flatLayout
           ? `<main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-18u37iz" data-fixture="main-row">${mainRowMarkup(route)}</main></div>`
           : `<main role="main" class="css-175oi2r r-16y2uox r-1wbh5a2 r-1habvwh"><div class="css-175oi2r r-16y2uox r-1wbh5a2" data-fixture="main-outer" style="width: ${outerPx}px;">
-          <div class="css-175oi2r r-kemksi r-18u37iz r-1wtj0ep" data-fixture="main-row" style="width: ${outerPx}px;">${mainRowMarkup(route)}</div></div></main></div>`}
+          <div class="css-175oi2r r-16y2uox" data-fixture="main-middle"><div class="css-175oi2r r-18u37iz r-16y2uox r-13qz1uu r-1wtj0ep" data-fixture="main-row">${mainRowMarkup(route)}</div></div></div></main></div>`}
         <div id="layers" class="r-layer-host">${layerMarkup(location.pathname)}</div></div>`;
   }
 
@@ -381,10 +397,7 @@
     const route = routeOf(location.pathname);
     const outer = `${mainOuterWidth(route)}px`;
     const mainOuter = q('[data-fixture="main-outer"]');
-    if (mainOuter !== null) {
-      if (mainOuter.style.width !== outer) mainOuter.style.width = outer;
-      if (row.style.width !== outer) row.style.width = outer;
-    }
+    if (mainOuter !== null && mainOuter.style.width !== outer) mainOuter.style.width = outer;
 
     if (route === "messages") {
       if (q('[data-fixture="dm-list"]') === null) row.innerHTML = messagesContent();
@@ -413,6 +426,7 @@
       row.insertAdjacentHTML("beforeend", sidebar(columnWidths().sidebarPx));
     } else if (existingSidebar.style.width !== sidebarWidth) {
       existingSidebar.style.width = sidebarWidth;
+      existingSidebar.style.marginRight = `${sidebarMarginPx(columnWidths().sidebarPx)}px`;
     }
   }
 
@@ -423,6 +437,7 @@
     const { navPx } = columnWidths();
     const iconOnly = navPx < 275;
     column.style.width = `${navPx}px`;
+    column.style.marginLeft = `${navMarginPx(navPx)}px`;
     q('[data-fixture="nav-fixed"]').style.width = `${navPx}px`;
     const nav = q('[data-fixture="nav"]');
     if (nav.dataset.iconOnly !== String(iconOnly)) {

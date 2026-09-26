@@ -1,4 +1,4 @@
-// 探索（findLayoutRoots、planTags、findMainWrappers）とDOM変更の判定（isStructuralMutation、PageChangeClassifier）の単体テスト。
+// 探索（findLayoutRoots、planTags、findWrappersBetween）とDOM変更の判定（isStructuralMutation、PageChangeClassifier）の単体テスト。
 // 移行元tests/selectors.test.tsを移植し、移行元の不具合の再発防止を足す。
 namespace XLayoutTargetsTests {
   const test = require("node:test");
@@ -67,10 +67,12 @@ namespace XLayoutTargetsTests {
     const tweet = page.timelineList.querySelector('article[data-testid="tweet"]')!;
 
     assert.deepEqual(planned(plan, "uic-x-app-row"), [page.appRow]);
-    assert.deepEqual(planned(plan, "uic-x-main-wrapper"), [page.innerWrapper, page.outerWrapper]);
+    assert.deepEqual(planned(plan, "uic-x-main-wrapper"), [page.innerWrapper, page.middleWrapper, page.outerWrapper]);
+    assert.deepEqual(planned(plan, "uic-x-main-row"), [page.innerWrapper]);
     assert.deepEqual(planned(plan, "uic-x-primary-column"), [page.primaryColumn]);
     assert.deepEqual(planned(plan, "uic-x-sidebar-column"), [page.sidebarColumn]);
-    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [page.timeline]);
+    // 区画から主カラムまでの祖先にも付け、Xが途中の枠へ付ける最大幅600pxを外せるようにする。
+    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [page.timeline, page.timelineFrame, page.primaryContent]);
     assert.deepEqual(planned(plan, "uic-x-tweet"), [tweet]);
     assert.deepEqual(planned(plan, "uic-x-tweet-text"), [tweet.querySelector('div[data-testid="tweetText"]')]);
     assert.deepEqual(planned(plan, "uic-x-article"), [article]);
@@ -111,20 +113,38 @@ namespace XLayoutTargetsTests {
     assert.deepEqual(planned(plan, "uic-x-app-row"), []);
   });
 
-  test("findMainWrappers: 主カラムがmain直下なら主カラム自身を包み要素にしない", () => {
+  test("findWrappersBetween: 主カラムがmain直下なら主カラム自身を包み要素にしない", () => {
     // 移行元はこの場合にmainの最初の子（主カラム自身）を包み要素にし、wideで主カラムを横並びのflexにしていた。
     const main = el("main", { role: "main" });
     const primary = main.append(el("div", { "data-testid": "primaryColumn" }));
     main.append(el("div", { "data-testid": "sidebarColumn" }));
-    assert.deepEqual(X.findMainWrappers(asElement(main), asElement(primary)), []);
+    assert.deepEqual(X.findWrappersBetween(asElement(main), asElement(primary)), []);
   });
 
-  test("findMainWrappers: 主カラムからmainまでの包み要素を内側から返す", () => {
+  test("findWrappersBetween: 主カラムからmainまでの包み要素を内側から返す", () => {
     const main = el("main");
     const outer = main.append(el("div"));
     const inner = outer.append(el("div"));
     const primary = inner.append(el("div", { "data-testid": "primaryColumn" }));
-    assert.deepEqual(X.findMainWrappers(asElement(main), asElement(primary)), [inner, outer]);
+    assert.deepEqual(X.findWrappersBetween(asElement(main), asElement(primary)), [inner, outer]);
+  });
+
+  test("planTags: 主カラムがmain直下なら、行（main-row）も包み要素も割り当てない", () => {
+    const html = el("html");
+    const main = html.append(el("main", { role: "main" }));
+    main.append(el("div", { "data-testid": "primaryColumn" }));
+    main.append(el("div", { "data-testid": "sidebarColumn" }));
+    const plan = X.planTags(X.findLayoutRoots(asRoot(html))!, "/home");
+    assert.deepEqual(planned(plan, "uic-x-main-wrapper"), []);
+    assert.deepEqual(planned(plan, "uic-x-main-row"), []);
+  });
+
+  test("planTags: タイムラインの区画が主カラム直下なら（ツイート詳細の実DOM）、区画だけに割り当てる", () => {
+    const html = el("html");
+    const primary = html.append(el("main", { role: "main" })).append(el("div")).append(el("div", { "data-testid": "primaryColumn" }));
+    const timeline = primary.append(el("section", { role: "region" }));
+    const plan = X.planTags(X.findLayoutRoots(asRoot(html))!, "/someone/status/1");
+    assert.deepEqual(planned(plan, "uic-x-timeline-wrapper"), [timeline]);
   });
 
   test("isStructuralMutation: 主要な要素の追加・削除を、タグ名によらず検出する", () => {

@@ -189,9 +189,9 @@ namespace XLayoutTests {
   });
 
   test("リサイズ: ヒステリシスの帯の中ではwide/compactを保ち、帯を越えたら切り替える", () => {
-    const harness = createHarness(buildXHome(), 1280);
+    const harness = createHarness(buildXHome(), 1340);
     harness.layout.enable();
-    // ナビ275px、画面1280px: 利用可能幅605pxはcompactからwideへの610px未満。
+    // 左ナビ335px、画面1340px: 利用可能幅 1340 - 355 - 380 = 605pxはcompactからwideへの610px未満。
     assert.equal(layoutAttribute(harness), "compact");
     assert.equal(harness.layout.getStatus(), "compact");
 
@@ -200,13 +200,13 @@ namespace XLayoutTests {
       harness.resizes.resize(harness.page.html);
       harness.settle();
     };
-    resizeTo(1290);
+    resizeTo(1350);
     assert.equal(layoutAttribute(harness), "wide");
-    resizeTo(1280);
+    resizeTo(1340);
     assert.equal(layoutAttribute(harness), "wide", "wideからは590px未満まで維持する");
-    resizeTo(1265);
+    resizeTo(1325);
     assert.equal(layoutAttribute(harness), "wide");
-    resizeTo(1264);
+    resizeTo(1324);
     assert.equal(layoutAttribute(harness), "compact");
     harness.layout.disable();
   });

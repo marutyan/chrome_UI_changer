@@ -66,20 +66,26 @@ html[data-uic-x-enabled="true"] main[role="main"] {
   box-sizing: border-box !important;
 }
 
-/* Wideモード時: メインラッパーを全幅展開 (右端に20pxパディングを確保し、右パネルの画面外はみ出しを防止)
+/* Wideモード時: 主カラムからmainまでの包み要素をmainの全幅へ広げる。
+   Xは外側の包み要素へ固定px幅（例: 1050px）を付け、mainはalign-items: flex-startのため、広げないと主カラムが伸びない。
    対象はlayout-targets.tsが包み要素と判定して付けたclassだけにする。main[role="main"] > divのような構造selectorは、
-   主カラムやサイドバーがmain直下にある構造でそれら自身に一致し、横並びとgap・paddingを当ててしまうため使わない。
-   :where()は移行元と同じ詳細度を保つために残す */
+   主カラムやサイドバーがmain直下にある構造でそれら自身に一致してしまうため使わない */
 html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
   :where(.uic-x-main-wrapper) {
   width: 100% !important;
   max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Wideモード時: 主カラムとサイドバーを並べる行（主カラムの直接の親）だけを横並びにし、gapと右端の余白20pxを付ける。
+   実際のXは包み要素が3段あり、全段へpaddingを付けると右余白が60pxになって判定（layout-mode.ts）の前提とずれるため、1段だけにする */
+html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
+  :where(.uic-x-main-row) {
   display: flex !important;
   flex-direction: row !important;
   justify-content: flex-start !important;
   gap: var(--uic-x-gap, 30px) !important;
   padding-right: 20px !important;
-  box-sizing: border-box !important;
 }
 
 /* Wideモード時の中央タイムライン:
@@ -96,7 +102,9 @@ html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
   box-sizing: border-box !important;
 }
 
-/* Wideモード時の右サイドバー: 幅350pxを固定維持し右端へ固定配置 */
+/* Wideモード時の右サイドバー: 幅350pxを固定維持し右端へ固定配置。
+   Xは広い画面でサイドバーへmargin-right: 70pxを付けて中央寄せの余白にしている。残すと主カラムが判定の前提より70px狭くなるため、
+   左右のmarginを0にし、右端の余白は行のpadding-right 20pxだけにする */
 html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
   :where(
     div[data-testid="sidebarColumn"],
@@ -106,6 +114,8 @@ html[data-uic-x-enabled="true"][data-uic-x-layout="wide"]
   min-width: var(--uic-x-sidebar-width, 350px) !important;
   max-width: var(--uic-x-sidebar-width, 350px) !important;
   flex: 0 0 var(--uic-x-sidebar-width, 350px) !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -149,7 +159,9 @@ html[data-uic-x-enabled="true"][data-uic-x-layout="compact"]
 /* X はツイート内部（メディア・引用・本文列）の幅を自身で計算するため、
    拡張はカラム幅のみを変更し、ツイート内部の幅・配置の上書きは行わない */
 
-/* タイムライン内のコンテナ・ツイート自体の幅を 100% に統一 */
+/* タイムライン内のコンテナ・ツイート自体の幅を 100% に統一。
+   ホームではXがタイムラインの区画の親へmax-width: 600pxとmargin: autoを付けるため、
+   .uic-x-timeline-wrapperは区画から主カラムまでの祖先にも付き、ここで最大幅を外す */
 html[data-uic-x-enabled="true"]
   :where(
     .uic-x-timeline-wrapper,

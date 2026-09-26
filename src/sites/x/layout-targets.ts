@@ -40,13 +40,16 @@ namespace UiChanger.X {
     const articles = Array.from(mainRegion.querySelectorAll(SELECTORS.ARTICLE));
     const timeline = primaryColumn.querySelector(SELECTORS.TIMELINE_CONTAINER);
     const appRow = header === null ? null : findAppRow(header, mainRegion);
+    const mainWrappers = findWrappersBetween(mainRegion, primaryColumn);
 
     return new Map<XClassName, readonly Element[]>([
       [CLASS_NAMES.APP_ROW, appRow === null ? [] : [appRow]],
-      [CLASS_NAMES.MAIN_WRAPPER, findMainWrappers(mainRegion, primaryColumn)],
+      [CLASS_NAMES.MAIN_WRAPPER, mainWrappers],
+      // 内側から返すため、先頭が主カラムの直接の親になる。
+      [CLASS_NAMES.MAIN_ROW, mainWrappers.slice(0, 1)],
       [CLASS_NAMES.PRIMARY_COLUMN, [primaryColumn]],
       [CLASS_NAMES.SIDEBAR_COLUMN, sidebarColumn === null ? [] : [sidebarColumn]],
-      [CLASS_NAMES.TIMELINE_WRAPPER, timeline === null ? [] : [timeline]],
+      [CLASS_NAMES.TIMELINE_WRAPPER, timeline === null ? [] : [timeline, ...findWrappersBetween(primaryColumn, timeline)]],
       [CLASS_NAMES.TWEET, tweets],
       [
         CLASS_NAMES.TWEET_TEXT,
@@ -60,16 +63,17 @@ namespace UiChanger.X {
     ]);
   }
 
-  // 主カラムからmainRegionまでの間にある中間の包み要素を、内側から順に返す。
-  // 主カラムがmainRegionの直下にある場合は空にする（主カラム自身を包み要素として扱わない）。
-  export function findMainWrappers(mainRegion: Element, primaryColumn: Element): Element[] {
+  // innerからouterまでの間にある中間の包み要素を、内側から順に返す（innerとouterは含まない）。
+  // 主カラムからmainRegionまでの包み要素と、タイムラインから主カラムまでの祖先の両方に使う。
+  // innerがouterの直下にある場合は空にする（主カラム自身を包み要素として扱わない）。
+  export function findWrappersBetween(outer: Element, inner: Element): Element[] {
     const wrappers: Element[] = [];
-    let current = primaryColumn.parentElement;
-    while (current !== null && current !== mainRegion) {
+    let current = inner.parentElement;
+    while (current !== null && current !== outer) {
       wrappers.push(current);
       current = current.parentElement;
     }
-    return current === mainRegion ? wrappers : [];
+    return current === outer ? wrappers : [];
   }
 
   // 左ナビとmainRegionを両方含む最も内側の祖先（Xの横並びの行）を返す。bodyとhtmlは対象にしない。
