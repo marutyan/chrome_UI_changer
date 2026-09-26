@@ -30,6 +30,24 @@ namespace GeminiContentClassifierTests {
     );
   });
 
+  test("real DOM: a list holding a code block is wide, a list with inline code and link chips is text", () => {
+    // 2026年9月の実DOMでは、箇条書きの項目の中にresponse-element > code-blockが入り、段落内のリンクもresponse-elementで包まれる。
+    const listWithCode = el(
+      "ul",
+      {},
+      el("li", {}, el("p", {}, el("b"))),
+      el("li", {}, el("p"), el("response-element", { class: "no-md" }, el("code-block", {}, el("div", { class: "code-block" }, el("pre"))))),
+    );
+    assert.equal(kindOf(listWithCode), "wide");
+    const listWithInline = el(
+      "ol",
+      {},
+      el("li", {}, el("p", {}, el("response-element", { class: "no-md" }, el("link-block", {}, el("a"))))),
+      el("li", {}, el("p", {}, el("code"), el("source-footnote", {}, el("sup")))),
+    );
+    assert.equal(kindOf(listWithInline), "text");
+  });
+
   test("images and tool cards are wide only at the top two levels", () => {
     assert.equal(kindOf(el("img")), "wide");
     assert.equal(kindOf(el("p", {}, el("img"))), "wide");

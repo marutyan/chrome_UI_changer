@@ -1,9 +1,10 @@
 <!doctype html>
 <!--
-  Geminiの会話画面を模したfixture。要素名とclass名は実際のGeminiで使われているもの（model-response、user-query、
-  .conversation-container、.bottom-container、.input-area-container、rich-textarea、code-block、table-block、.markdown など）に合わせ、
-  既定のCSSはGeminiの標準表示（会話の列が約760pxで中央寄せ、サイドバーはmain要素の内側）に近づけている。
-  本文は個人情報を含まない架空の内容。
+  Geminiの会話画面を模したfixture。要素名、class名、親子関係は2026年9月の実際のGeminiのDOMに合わせて手で書いた
+  （chat-window > .chat-container > chat-window-content と input-container、.conversation-container > user-query と model-response、
+  model-response > … > message-content > .markdown、input-container > .input-area-container > fieldset > input-area-v2 など）。
+  既定のCSSはGeminiの標準表示の振る舞い（本文の各ブロックを708pxで中央寄せ、表は列の幅いっぱい、入力欄は660pxで中央寄せ、
+  サイドバーはmain要素の内側）を手で再現したもので、Geminiのstyle sheetの写しではない。本文は個人情報を含まない架空の内容。
 -->
 <html lang="en">
   <head>
@@ -27,15 +28,22 @@
       user-query-content,
       model-response,
       response-container,
+      model-response-content,
+      structured-content-container,
       message-content,
       model-thoughts,
       code-block,
       response-element,
       table-block,
+      message-actions,
       input-container,
       input-area-v2,
-      rich-textarea {
+      rich-textarea,
+      hallucination-disclaimer {
         display: block;
+      }
+      chat-window-content {
+        display: contents;
       }
       main {
         display: block;
@@ -61,13 +69,9 @@
         flex-direction: column;
       }
       .content-wrapper,
-      .content-container {
-        flex: 1;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-      }
-      chat-window {
+      .content-container,
+      chat-window,
+      .chat-container {
         flex: 1;
         min-height: 0;
         display: flex;
@@ -78,16 +82,38 @@
         min-height: 0;
         overflow-y: auto;
       }
+      .chat-history {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
       .conversation-container {
-        max-width: 760px;
-        margin: 0 auto;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         padding: 16px 0;
+      }
+      user-query {
+        width: 100%;
+        max-width: 708px;
+        margin-inline: auto;
+      }
+      model-response {
+        width: 100%;
       }
       .user-query-container {
         display: flex;
+        flex-direction: column;
+      }
+      .query-content {
+        display: flex;
         justify-content: flex-end;
-        max-width: 712px;
-        margin: 0 auto;
+      }
+      .query-bubble-with-status {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
       }
       .user-query-bubble-with-background {
         display: block;
@@ -99,19 +125,29 @@
       .query-text-line {
         margin: 0;
       }
-      .response-container-content {
+      .response-container {
+        display: flex;
+        flex-direction: column;
+      }
+      .presented-response-container {
         display: flex;
       }
-      .avatar-gutter {
-        flex: none;
-        width: 52px;
-      }
-      .response-content {
-        flex: 1 1 auto;
+      .response-container-content {
+        flex: 1 1 0%;
         min-width: 0;
       }
+      .response-container-footer {
+        width: 100%;
+        max-width: 708px;
+        margin-inline: auto;
+      }
       .markdown > * {
-        margin: 0 0 12px;
+        max-width: 708px;
+        margin: 0 auto 12px;
+      }
+      .markdown > .horizontal-scroll-wrapper {
+        max-width: none;
+        margin-inline: 0;
       }
       pre {
         overflow-x: auto;
@@ -145,11 +181,26 @@
         display: block;
         text-align: center;
       }
-      .bottom-container {
+      input-container {
+        position: relative;
+        box-sizing: border-box;
         width: 100%;
-        max-width: 760px;
-        margin: 0 auto;
-        padding-bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        padding: 0 16px 12px;
+      }
+      .input-area-container {
+        width: 100%;
+        max-width: 660px;
+        align-self: center;
+        display: flex;
+        flex-direction: column;
+      }
+      .input-area-fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
       }
       .input-area {
         display: flex;
@@ -171,7 +222,8 @@
         text-align: center;
         font-size: 12px;
       }
-      .zero-state {
+      .zero-state-container {
+        width: 100%;
         padding: 120px 0 24px;
         text-align: center;
       }
@@ -192,183 +244,235 @@
           </bard-sidenav>
           <bard-sidenav-content>
             <div class="content-wrapper">
-              <div class="content-container" id="fixture-content">
-                <chat-window>
-                  <div class="chat-history-scroll-container">
-                    <infinite-scroller class="chat-history">
-                      <div class="conversation-container" id="turn-1">
-                        <user-query>
-                          <user-query-content class="user-query-container">
-                            <div class="user-query-container right-align-content">
-                              <div class="query-content">
-                                <span class="user-query-bubble-with-background">
-                                  <div class="query-text"><p class="query-text-line">Explain how a hash map works.</p></div>
+              <div class="main-content">
+                <div class="content-container" id="fixture-content">
+                  <chat-window>
+                    <div class="chat-container">
+                      <chat-window-content>
+                        <div class="chat-history-scroll-container" id="chat-history">
+                          <infinite-scroller class="chat-history">
+                            <div class="conversation-container" id="turn-1">
+                              <user-query>
+                                <span class="user-query-container">
+                                  <user-query-content class="user-query-container">
+                                    <div class="user-query-container">
+                                      <div class="query-content">
+                                        <div class="query-bubble-with-status">
+                                          <span class="user-query-bubble-with-background">
+                                            <span class="horizontal-container">
+                                              <div class="query-text"><p class="query-text-line">Explain how a hash map works.</p></div>
+                                            </span>
+                                          </span>
+                                        </div>
+                                      </div>
+                                      <div class="luminous-actions-container"><button type="button" aria-label="Copy prompt">copy</button></div>
+                                    </div>
+                                  </user-query-content>
                                 </span>
-                              </div>
-                            </div>
-                          </user-query-content>
-                        </user-query>
-                        <model-response>
-                          <div>
-                            <response-container>
-                              <div class="response-container">
-                                <div class="presented-response-container">
-                                  <div class="response-container-content">
-                                    <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
-                                    <div class="response-content">
-                                      <message-content class="model-response-text">
-                                        <div class="markdown markdown-main-panel" id="answer-1">
-                                          <h2>Overview</h2>
-                                          <p id="first-paragraph">
-                                            A hash map stores key and value pairs in an array of buckets. A hash function turns each key
-                                            into a number, and that number selects the bucket. Lookups, insertions, and deletions take
-                                            constant time on average because only one bucket has to be inspected. When two keys land in
-                                            the same bucket, the map resolves the collision by chaining entries or by probing for the next
-                                            free slot. The map grows its bucket array when the load factor passes a threshold.
-                                          </p>
-                                          <ul>
-                                            <li>Buckets hold the stored entries.</li>
-                                            <li>The hash function spreads keys evenly across buckets.</li>
-                                            <li>Resizing keeps the average chain short.</li>
-                                          </ul>
-                                          <ol>
-                                            <li>Compute the hash of the key.</li>
-                                            <li>Pick the bucket with the hash modulo the bucket count.</li>
-                                            <li>Search the bucket for the key.</li>
-                                          </ol>
-                                          <code-block id="code-1">
-                                            <div class="code-block ng-tns-c1">
-                                              <div class="code-block-decoration header-formatted">Python</div>
-                                              <div class="formatted-code-block-internal-container">
-                                                <div class="animated-opacity"><pre><code class="code-container">def bucket_index(key, bucket_count):  # a deliberately long line so that the code block needs horizontal scrolling inside the block even on a very wide window
+                              </user-query>
+                              <model-response>
+                                <div>
+                                  <response-container>
+                                    <div class="response-container">
+                                      <div class="response-container-header"></div>
+                                      <div class="presented-response-container">
+                                        <div class="response-container-content">
+                                          <div class="response-content">
+                                            <model-response-content>
+                                              <structured-content-container class="model-response-text">
+                                                <div class="container">
+                                                  <message-content>
+                                                    <div class="markdown markdown-main-panel" id="answer-1">
+                                                      <h2>Overview</h2>
+                                                      <p id="first-paragraph">
+                                                        A hash map stores key and value pairs in an array of buckets. A hash function turns each key
+                                                        into a number, and that number selects the bucket. Lookups, insertions, and deletions take
+                                                        constant time on average because only one bucket has to be inspected. When two keys land in
+                                                        the same bucket, the map resolves the collision by chaining entries or by probing for the next
+                                                        free slot. The map grows its bucket array when the load factor passes a threshold.
+                                                      </p>
+                                                      <ul>
+                                                        <li>Buckets hold the stored entries.</li>
+                                                        <li>The hash function spreads keys evenly across buckets.</li>
+                                                        <li>Resizing keeps the average chain short.</li>
+                                                      </ul>
+                                                      <ol>
+                                                        <li>Compute the hash of the key.</li>
+                                                        <li>Pick the bucket with the hash modulo the bucket count.</li>
+                                                        <li>Search the bucket for the key.</li>
+                                                      </ol>
+                                                      <response-element class="no-md" id="code-1">
+                                                        <code-block>
+                                                          <div class="code-block">
+                                                            <div class="formatted-code-block-internal-container">
+                                                              <div class="animated-opacity">
+                                                                <div class="code-block-decoration header-formatted">Python</div>
+                                                                <pre><code class="code-container">def bucket_index(key, bucket_count):  # a deliberately long line so that the code block needs horizontal scrolling inside the block even on a very wide window
     return hash(key) % bucket_count  # the remainder picks one of the buckets; keep this comment long enough to exceed the width of the conversation canvas
-</code></pre></div>
-                                              </div>
-                                            </div>
-                                          </code-block>
-                                          <div class="horizontal-scroll-wrapper" id="table-1">
-                                            <div class="table-block-component">
-                                              <response-element>
-                                                <table-block>
-                                                  <div class="table-block new-table-style">
-                                                    <table>
-                                                      <thead>
-                                                        <tr>
-                                                          <th>Operation</th><th>Average</th><th>Worst</th><th>Memory</th><th>Ordered</th>
-                                                          <th>Resizing</th><th>Collisions</th><th>Iteration</th><th>Keys</th><th>Values</th>
-                                                          <th>Thread safety</th><th>Typical use</th>
-                                                        </tr>
-                                                      </thead>
-                                                      <tbody>
-                                                        <tr>
-                                                          <td>Insert</td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>No</td>
-                                                          <td>Amortized</td><td>Chaining</td><td>Unordered</td><td>Hashable</td><td>Any</td>
-                                                          <td>Not by default</td><td>Caches and indexes</td>
-                                                        </tr>
-                                                        <tr>
-                                                          <td>Lookup</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
-                                                          <td>None</td><td>Probing</td><td>Unordered</td><td>Hashable</td><td>Any</td>
-                                                          <td>Read only safe</td><td>Symbol tables</td>
-                                                        </tr>
-                                                        <tr>
-                                                          <td>Delete</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
-                                                          <td>Optional</td><td>Tombstones</td><td>Unordered</td><td>Hashable</td><td>Any</td>
-                                                          <td>Needs locking</td><td>Deduplication of very long record identifiers</td>
-                                                        </tr>
-                                                      </tbody>
-                                                    </table>
-                                                  </div>
-                                                </table-block>
-                                              </response-element>
-                                            </div>
+</code></pre>
+                                                              </div>
+                                                            </div>
+                                                          </div>
+                                                        </code-block>
+                                                      </response-element>
+                                                      <div class="horizontal-scroll-wrapper" id="table-1">
+                                                        <div class="table-block-component">
+                                                          <response-element class="no-md">
+                                                            <table-block>
+                                                              <div class="table-block new-table-style">
+                                                                <div class="table-content">
+                                                                  <table>
+                                                                    <thead>
+                                                                      <tr>
+                                                                        <th>Operation</th><th>Average</th><th>Worst</th><th>Memory</th><th>Ordered</th>
+                                                                        <th>Resizing</th><th>Collisions</th><th>Iteration</th><th>Keys</th><th>Values</th>
+                                                                        <th>Thread safety</th><th>Typical use</th>
+                                                                      </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                      <tr>
+                                                                        <td>Insert</td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>No</td>
+                                                                        <td>Amortized</td><td>Chaining</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                                        <td>Not by default</td><td>Caches and indexes</td>
+                                                                      </tr>
+                                                                      <tr>
+                                                                        <td>Lookup</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
+                                                                        <td>None</td><td>Probing</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                                        <td>Read only safe</td><td>Symbol tables</td>
+                                                                      </tr>
+                                                                      <tr>
+                                                                        <td>Delete</td><td>O(1)</td><td>O(n)</td><td>O(1)</td><td>No</td>
+                                                                        <td>Optional</td><td>Tombstones</td><td>Unordered</td><td>Hashable</td><td>Any</td>
+                                                                        <td>Needs locking</td><td>Deduplication of very long record identifiers</td>
+                                                                      </tr>
+                                                                    </tbody>
+                                                                  </table>
+                                                                </div>
+                                                              </div>
+                                                            </table-block>
+                                                          </response-element>
+                                                        </div>
+                                                      </div>
+                                                      <ul id="list-with-code">
+                                                        <li><p>Use a set when only the keys matter.</p></li>
+                                                        <li>
+                                                          <p>Count words with a dictionary:</p>
+                                                          <response-element class="no-md">
+                                                            <code-block>
+                                                              <div class="code-block">
+                                                                <pre><code>counts[word] = counts.get(word, 0) + 1</code></pre>
+                                                              </div>
+                                                            </code-block>
+                                                          </response-element>
+                                                        </li>
+                                                      </ul>
+                                                      <figure id="figure-1">
+                                                        <img
+                                                          alt="Bucket diagram"
+                                                          width="900"
+                                                          height="300"
+                                                          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='300'%3E%3Crect width='900' height='300' fill='%23cde'/%3E%3C/svg%3E"
+                                                        />
+                                                      </figure>
+                                                      <div class="math-block" id="math-1">
+                                                        <span class="katex-display"><span class="katex">load factor = entries / buckets</span></span>
+                                                      </div>
+                                                      <p id="citation-paragraph">
+                                                        Citation chips carry a small favicon deep inside the paragraph
+                                                        <source-footnote><sup class="superscript"><span class="source-chip"><img alt="" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E" /></span></sup></source-footnote>
+                                                        and the paragraph keeps the text width.
+                                                      </p>
+                                                    </div>
+                                                  </message-content>
+                                                </div>
+                                              </structured-content-container>
+                                            </model-response-content>
                                           </div>
-                                          <figure id="figure-1">
-                                            <img
-                                              alt="Bucket diagram"
-                                              width="900"
-                                              height="300"
-                                              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='300'%3E%3Crect width='900' height='300' fill='%23cde'/%3E%3C/svg%3E"
-                                            />
-                                          </figure>
-                                          <div class="math-block" id="math-1">
-                                            <span class="katex-display"><span class="katex">load factor = entries / buckets</span></span>
-                                          </div>
-                                          <p id="citation-paragraph">
-                                            Citation chips carry a small favicon deep inside the paragraph
-                                            <source-footnote><sup class="citation"><span class="source-chip"><img alt="" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E" /></span></sup></source-footnote>
-                                            and the paragraph keeps the text width.
-                                          </p>
                                         </div>
-                                      </message-content>
+                                      </div>
+                                      <div class="response-container-footer">
+                                        <message-actions><button type="button" aria-label="Good response">up</button></message-actions>
+                                      </div>
                                     </div>
-                                  </div>
+                                  </response-container>
                                 </div>
-                              </div>
-                            </response-container>
-                          </div>
-                        </model-response>
-                      </div>
-                      <div class="conversation-container" id="turn-2">
-                        <user-query>
-                          <user-query-content class="user-query-container">
-                            <div class="user-query-container right-align-content">
-                              <div class="query-content">
-                                <span class="user-query-bubble-with-background" id="user-bubble-2">
-                                  <div class="query-text"><p class="query-text-line">What is a good load factor?</p></div>
-                                </span>
-                              </div>
+                              </model-response>
                             </div>
-                          </user-query-content>
-                        </user-query>
-                        <model-response>
-                          <div>
-                            <response-container>
-                              <div class="response-container">
-                                <div class="presented-response-container">
-                                  <div class="response-container-content">
-                                    <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
-                                    <div class="response-content">
-                                      <model-thoughts>
-                                        <div class="thoughts-content" hidden>
-                                          <message-content>
-                                            <div class="markdown markdown-main-panel" id="thoughts-2"><p>Thinking about load factors.</p></div>
-                                          </message-content>
+                            <div class="conversation-container" id="turn-2">
+                              <user-query>
+                                <span class="user-query-container">
+                                  <user-query-content class="user-query-container">
+                                    <div class="user-query-container">
+                                      <div class="query-content">
+                                        <div class="query-bubble-with-status">
+                                          <span class="user-query-bubble-with-background" id="user-bubble-2">
+                                            <span class="horizontal-container">
+                                              <div class="query-text"><p class="query-text-line">What is a good load factor?</p></div>
+                                            </span>
+                                          </span>
                                         </div>
-                                      </model-thoughts>
-                                      <message-content class="model-response-text">
-                                        <div class="markdown markdown-main-panel" id="answer-2">
-                                          <p id="last-paragraph">
-                                            Many libraries resize when the table is about three quarters full. A lower load factor keeps
-                                            chains short at the cost of memory, and a higher one saves memory but slows lookups.
-                                          </p>
-                                        </div>
-                                      </message-content>
+                                      </div>
                                     </div>
-                                  </div>
+                                  </user-query-content>
+                                </span>
+                              </user-query>
+                              <model-response>
+                                <div>
+                                  <response-container>
+                                    <div class="response-container">
+                                      <div class="presented-response-container">
+                                        <div class="response-container-content">
+                                          <div class="response-content">
+                                            <model-thoughts>
+                                              <div class="thoughts-content" hidden>
+                                                <message-content>
+                                                  <div class="markdown markdown-main-panel" id="thoughts-2"><p>Thinking about load factors.</p></div>
+                                                </message-content>
+                                              </div>
+                                            </model-thoughts>
+                                            <model-response-content>
+                                              <structured-content-container class="model-response-text">
+                                                <div class="container">
+                                                  <message-content>
+                                                    <div class="markdown markdown-main-panel" id="answer-2">
+                                                      <p id="last-paragraph">
+                                                        Many libraries resize when the table is about three quarters full. A lower load factor keeps
+                                                        chains short at the cost of memory, and a higher one saves memory but slows lookups.
+                                                      </p>
+                                                    </div>
+                                                  </message-content>
+                                                </div>
+                                              </structured-content-container>
+                                            </model-response-content>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </response-container>
                                 </div>
+                              </model-response>
+                            </div>
+                          </infinite-scroller>
+                        </div>
+                      </chat-window-content>
+                      <input-container>
+                        <div class="input-area-container">
+                          <fieldset class="input-area-fieldset">
+                            <input-area-v2>
+                              <div class="input-area">
+                                <rich-textarea>
+                                  <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Enter a prompt for Gemini"></div>
+                                </rich-textarea>
+                                <button type="button" aria-label="Send">Send</button>
                               </div>
-                            </response-container>
-                          </div>
-                        </model-response>
-                      </div>
-                    </infinite-scroller>
-                  </div>
-                  <div class="bottom-container">
-                    <input-container>
-                      <div class="input-area-container">
-                        <input-area-v2>
-                          <div class="input-area">
-                            <rich-textarea>
-                              <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Enter a prompt for Gemini"></div>
-                            </rich-textarea>
-                            <button type="button" aria-label="Send">Send</button>
-                          </div>
-                        </input-area-v2>
-                      </div>
-                    </input-container>
-                    <p class="disclaimer">Gemini is AI and can make mistakes.</p>
-                  </div>
-                </chat-window>
+                            </input-area-v2>
+                          </fieldset>
+                        </div>
+                        <hallucination-disclaimer><p class="disclaimer">Gemini is AI and can make mistakes.</p></hallucination-disclaimer>
+                      </input-container>
+                    </div>
+                  </chat-window>
+                </div>
               </div>
             </div>
           </bard-sidenav-content>
@@ -379,17 +483,23 @@
     <!-- SPA遷移でcontent-containerの中身を差し替えるための画面。 -->
     <template id="tpl-new-chat">
       <chat-window>
-        <div class="chat-history-scroll-container">
-          <div class="zero-state"><h1>Where should we start?</h1></div>
-        </div>
-        <div class="bottom-container">
+        <div class="chat-container">
+          <chat-window-content>
+            <div class="chat-history-scroll-container">
+              <infinite-scroller class="chat-history">
+                <div class="zero-state-container"><h1>Where should we start?</h1></div>
+              </infinite-scroller>
+            </div>
+          </chat-window-content>
           <input-container>
             <div class="input-area-container">
-              <input-area-v2>
-                <div class="input-area">
-                  <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
-                </div>
-              </input-area-v2>
+              <fieldset class="input-area-fieldset">
+                <input-area-v2>
+                  <div class="input-area">
+                    <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
+                  </div>
+                </input-area-v2>
+              </fieldset>
             </div>
           </input-container>
         </div>
@@ -398,48 +508,65 @@
 
     <template id="tpl-conversation-b">
       <chat-window>
-        <div class="chat-history-scroll-container">
-          <infinite-scroller class="chat-history">
-            <div class="conversation-container" id="turn-b1">
-              <user-query>
-                <user-query-content class="user-query-container">
-                  <div class="user-query-container right-align-content">
-                    <div class="query-content">
-                      <span class="user-query-bubble-with-background"><div class="query-text"><p class="query-text-line">Show a sorting example.</p></div></span>
-                    </div>
-                  </div>
-                </user-query-content>
-              </user-query>
-              <model-response>
-                <div>
-                  <response-container>
-                    <div class="response-container">
-                      <div class="response-container-content">
-                        <div class="avatar-gutter"><span class="bard-avatar">*</span></div>
-                        <div class="response-content">
-                          <message-content class="model-response-text">
-                            <div class="markdown markdown-main-panel" id="answer-b1">
-                              <p id="paragraph-b1">Insertion sort builds the sorted list one element at a time.</p>
-                              <code-block id="code-b1"><div class="code-block"><pre><code>for i in range(1, len(items)): ...</code></pre></div></code-block>
+        <div class="chat-container">
+          <chat-window-content>
+            <div class="chat-history-scroll-container">
+              <infinite-scroller class="chat-history">
+                <div class="conversation-container" id="turn-b1">
+                  <user-query>
+                    <span class="user-query-container">
+                      <user-query-content class="user-query-container">
+                        <div class="user-query-container">
+                          <div class="query-content">
+                            <div class="query-bubble-with-status">
+                              <span class="user-query-bubble-with-background"><div class="query-text"><p class="query-text-line">Show a sorting example.</p></div></span>
                             </div>
-                          </message-content>
+                          </div>
                         </div>
-                      </div>
+                      </user-query-content>
+                    </span>
+                  </user-query>
+                  <model-response>
+                    <div>
+                      <response-container>
+                        <div class="response-container">
+                          <div class="presented-response-container">
+                            <div class="response-container-content">
+                              <div class="response-content">
+                                <model-response-content>
+                                  <structured-content-container class="model-response-text">
+                                    <div class="container">
+                                      <message-content>
+                                        <div class="markdown markdown-main-panel" id="answer-b1">
+                                          <p id="paragraph-b1">Insertion sort builds the sorted list one element at a time.</p>
+                                          <response-element class="no-md" id="code-b1">
+                                            <code-block><div class="code-block"><pre><code>for i in range(1, len(items)): ...</code></pre></div></code-block>
+                                          </response-element>
+                                        </div>
+                                      </message-content>
+                                    </div>
+                                  </structured-content-container>
+                                </model-response-content>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </response-container>
                     </div>
-                  </response-container>
+                  </model-response>
                 </div>
-              </model-response>
+              </infinite-scroller>
             </div>
-          </infinite-scroller>
-        </div>
-        <div class="bottom-container">
+          </chat-window-content>
           <input-container>
             <div class="input-area-container">
-              <input-area-v2>
-                <div class="input-area">
-                  <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
-                </div>
-              </input-area-v2>
+              <fieldset class="input-area-fieldset">
+                <input-area-v2>
+                  <div class="input-area">
+                    <rich-textarea><div class="ql-editor" contenteditable="true" role="textbox"></div></rich-textarea>
+                  </div>
+                </input-area-v2>
+              </fieldset>
             </div>
           </input-container>
         </div>

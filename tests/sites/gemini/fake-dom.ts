@@ -339,7 +339,9 @@ namespace GeminiFakeDom {
     return marks;
   }
 
-  // 実際のGeminiに近い会話画面の木を作る。サイドバーはmainの内側、会話はchat-windowの中にある。
+  // 2026年9月の実際のGeminiと同じ親子関係の会話画面の木を作る。サイドバーはmainの内側、会話はchat-windowの中にある。
+  // chat-windowの中は.chat-containerが会話の履歴（chat-window-content）と入力欄（input-container）を並べて持つ。
+  // scrollerは.conversation-containerを並べるinfinite-scroller、inputContainerは入力欄の枠になるinput-container。
   export function buildConversationDocument(): {
     document: FakeDocument;
     main: FakeElement;
@@ -352,15 +354,27 @@ namespace GeminiFakeDom {
     markdown: FakeElement;
     paragraph: FakeElement;
     codeBlock: FakeElement;
-    bottom: FakeElement;
+    inputContainer: FakeElement;
     composer: FakeElement;
   } {
     const document = new FakeDocument();
-    const bubble = el("span", { class: "user-query-bubble-with-background" }, el("p"));
+    const bubble = el("span", { class: "user-query-bubble-with-background" }, el("span", { class: "horizontal-container" }, el("p")));
     const userQuery = el(
       "user-query",
       {},
-      el("user-query-content", { class: "user-query-container" }, el("div", { class: "query-content" }, bubble)),
+      el(
+        "span",
+        { class: "user-query-container" },
+        el(
+          "user-query-content",
+          { class: "user-query-container" },
+          el(
+            "div",
+            { class: "user-query-container" },
+            el("div", { class: "query-content" }, el("div", { class: "query-bubble-with-status" }, bubble)),
+          ),
+        ),
+      ),
     );
     const paragraph = el("p");
     const codeBlock = el("code-block", {}, el("div", { class: "code-block" }, el("pre")));
@@ -368,18 +382,68 @@ namespace GeminiFakeDom {
     const modelResponse = el(
       "model-response",
       {},
-      el("div", { class: "response-container" }, el("message-content", {}, markdown)),
+      el(
+        "div",
+        {},
+        el(
+          "response-container",
+          {},
+          el(
+            "div",
+            { class: "response-container" },
+            el(
+              "div",
+              { class: "presented-response-container" },
+              el(
+                "div",
+                { class: "response-container-content" },
+                el(
+                  "div",
+                  { class: "response-content" },
+                  el(
+                    "model-response-content",
+                    {},
+                    el(
+                      "structured-content-container",
+                      { class: "model-response-text" },
+                      el("div", { class: "container" }, el("message-content", {}, markdown)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            el("div", { class: "response-container-footer" }, el("message-actions")),
+          ),
+        ),
+      ),
     );
     const conversation = el("div", { class: "conversation-container" }, userQuery, modelResponse);
-    const scroller = el("div", { class: "chat-history-scroll-container" }, conversation);
-    const composer = el("div", { class: "input-area-container" }, el("input-area-v2", {}, el("rich-textarea")));
-    const bottom = el("div", { class: "bottom-container" }, el("input-container", {}, composer));
-    const chatWindow = el("chat-window", {}, scroller, bottom);
+    const scroller = el("infinite-scroller", { class: "chat-history" }, conversation);
+    const composer = el(
+      "div",
+      { class: "input-area-container" },
+      el("fieldset", { class: "input-area-fieldset" }, el("input-area-v2", {}, el("div", { class: "input-area" }, el("rich-textarea")))),
+    );
+    const inputContainer = el("input-container", {}, composer, el("hallucination-disclaimer"));
+    const chatWindow = el(
+      "chat-window",
+      {},
+      el(
+        "div",
+        { class: "chat-container" },
+        el("chat-window-content", {}, el("div", { class: "chat-history-scroll-container" }, scroller)),
+        inputContainer,
+      ),
+    );
     const main = el(
       "main",
       {},
-      el("bard-sidenav", {}, el("nav", {}, el("form", { class: "search" }))),
-      el("bard-sidenav-content", {}, chatWindow),
+      el(
+        "bard-sidenav-container",
+        {},
+        el("bard-sidenav", {}, el("conversations-list", {}, el("nav"))),
+        el("bard-sidenav-content", {}, chatWindow),
+      ),
     );
     document.body.append(main);
     return {
@@ -394,7 +458,7 @@ namespace GeminiFakeDom {
       markdown,
       paragraph,
       codeBlock,
-      bottom,
+      inputContainer,
       composer,
     };
   }

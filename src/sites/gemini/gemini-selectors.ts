@@ -43,6 +43,10 @@ namespace UiChanger.Gemini {
   // 画面下部の入力欄一式を包む要素。入力欄の幅を決める枠として使う。
   export const BOTTOM_CONTAINER_SELECTOR = ".bottom-container";
 
+  // 入力欄一式を包むGeminiの部品。2026年9月の実DOMには.bottom-containerがなく、これが入力欄の枠になる。
+  // この外側の.chat-containerは会話の履歴も含むため、枠をここより外へ広げない。
+  export const INPUT_CONTAINER_SELECTOR = "input-container";
+
   // 会話画面であることの証拠になる入力欄。一般的なform・textareaは設定画面などにもあるため証拠にしない。
   export const COMPOSER_EVIDENCE_SELECTOR = ".input-area-container, rich-textarea";
 

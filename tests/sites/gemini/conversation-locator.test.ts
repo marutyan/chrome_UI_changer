@@ -110,15 +110,31 @@ namespace GeminiConversationLocatorTests {
     assert.equal(Gemini.findComposer(asElement(columnWithoutForm)), inputWrapper);
   });
 
-  test("the composer frame is the bottom container", () => {
+  test("the composer frame is input-container in the real DOM and the bottom container where one exists", () => {
     const page = buildConversationDocument();
-    assert.equal(Gemini.findComposerFrame(asElement(page.chatWindow), asElement(page.composer)), page.bottom);
+    assert.equal(Gemini.findComposerFrame(asElement(page.chatWindow), asElement(page.composer)), page.inputContainer);
+
+    // .bottom-containerがinput-containerを包む構造では、外側の.bottom-containerを枠にする。
+    const composer = el("div", { class: "input-area-container" });
+    const bottom = el("div", { class: "bottom-container" }, el("input-container", {}, composer));
+    const column = el("chat-window", {}, el("div", { class: "conversation-container" }), bottom);
+    assert.equal(Gemini.findComposerFrame(asElement(column), asElement(composer)), bottom);
   });
 
-  test("regression: without a bottom container the frame climbs only through single-child wrappers", () => {
+  test("regression: the frame stays at input-container while the chat history is not rendered yet", () => {
+    // 実DOMのスナップショットでは、会話の履歴が描画される前の.chat-containerの子がinput-containerだけで、
+    // 子が1つだけの包み要素を遡る処理が.chat-containerを枠にしていた。枠にすると後から描画される履歴ごと本文幅へ狭まる。
+    const composer = el("div", { class: "input-area-container" });
+    const inputContainer = el("input-container", {}, composer);
+    const chatContainer = el("div", { class: "chat-container" }, inputContainer);
+    const column = el("chat-window", {}, el("div", { class: "lm-glow" }), chatContainer);
+    assert.equal(Gemini.findComposerFrame(asElement(column), asElement(composer)), inputContainer);
+  });
+
+  test("regression: without a known container the frame climbs only through single-child wrappers", () => {
     // 移行元はメッセージのない新規チャット画面で会話の列全体まで遡り、見出しごと本文幅へ狭めていた。
     const composer = el("div", { class: "input-area-container" });
-    const wrapper = el("div", { class: "wrapper" }, el("input-container", {}, composer));
+    const wrapper = el("div", { class: "wrapper" }, el("div", { class: "input-shell" }, composer));
     const column = el("chat-window", {}, el("div", { class: "zero-state" }, el("h1")), wrapper);
     assert.equal(Gemini.findComposerFrame(asElement(column), asElement(composer)), wrapper);
 
