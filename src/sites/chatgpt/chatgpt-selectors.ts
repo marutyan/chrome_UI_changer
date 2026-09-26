@@ -12,5 +12,7 @@ namespace UiChanger.ChatGpt {
     threadColumn: "[data-thread-user-message-navigation-content]",
     // 入力欄を含む下部の外枠。会話列と同じく--thread-content-max-widthを宣言し、入力欄の幅を決める。
     composerFrame: '[data-pip-obstacle="thread-footer"]',
+    // assistant本文の表の外枠。ChatGPTはこの枠を内容の幅（width: fit-content）にする。
+    tableFrame: "[data-markdown-table]",
   } as const;
 }

@@ -15,6 +15,11 @@ namespace UiChanger.ChatGpt {
     return Array.from(main.querySelectorAll(CHATGPT_SELECTORS.threadColumn));
   }
 
+  // 会話列の中の表の外枠をすべて返す。会話列の外（mainの中の別パネルなど）の表は返さない。
+  export function findTableFrames(column: Element): Element[] {
+    return Array.from(column.querySelectorAll(CHATGPT_SELECTORS.tableFrame));
+  }
+
   // 会話画面の入力欄を含む外枠を探す。外枠がないか、mainそのものやmainの外にある場合はnullを返し、入力欄の幅を変えない。
   export function findComposerFrame(main: Element): Element | null {
     const composer = main.querySelector(CHATGPT_SELECTORS.threadComposer);

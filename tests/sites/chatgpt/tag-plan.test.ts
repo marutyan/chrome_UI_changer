@@ -9,7 +9,7 @@ namespace ChatGptTagPlanTests {
     return [...(plan.get(asElement(element)) ?? [])].sort();
   }
 
-  test("plans only the conversation column and the composer frame", () => {
+  test("plans the conversation column, the composer frame and the table frames", () => {
     const paragraph = h("p");
     const code = h("div", {}, h("div", { "data-markdown-copy": "", "data-theme": "dark" }, h("code")));
     const table = h("div", { "data-markdown-table": "true", "data-wide-block": "" }, h("table"));
@@ -21,11 +21,21 @@ namespace ChatGptTagPlanTests {
 
     assert.deepEqual(classesOf(plan, parts.column), ["uic-chatgpt-thread"]);
     assert.deepEqual(classesOf(plan, parts.composerFrame), ["uic-chatgpt-composer-frame"]);
-    // 本文のブロック、ターン、吹き出し、入力欄には印を付けない。
-    assert.equal(plan.size, 2);
-    for (const untouched of [paragraph, code, table, assistant.turn, assistant.content, user.turn, user.content, parts.composer, parts.main]) {
+    assert.deepEqual(classesOf(plan, table), ["uic-chatgpt-table-frame"]);
+    // 表の外枠以外の本文のブロック、ターン、吹き出し、入力欄には印を付けない。
+    assert.equal(plan.size, 3);
+    for (const untouched of [paragraph, code, table.children[0]!, assistant.turn, assistant.content, user.turn, user.content, parts.composer, parts.main]) {
       assert.deepEqual(classesOf(plan, untouched), []);
     }
+  });
+
+  test("tables outside the conversation column are not planned", () => {
+    // 会話列の外（mainの中の別パネルなど）の表は列の幅に合わせない。
+    const outsideTable = h("div", { "data-markdown-table": "true" }, h("table"));
+    const parts = createConversationDocument(createTurn("assistant", 1, h("p")).turn);
+    parts.main.append(h("aside", {}, outsideTable));
+
+    assert.deepEqual(classesOf(planLayoutTags(asElement(parts.main)), outsideTable), []);
   });
 
   test("planning reads the DOM without changing it", () => {

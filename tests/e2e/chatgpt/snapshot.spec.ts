@@ -66,8 +66,9 @@ const EXPECTED_LAYOUTS: readonly ExpectedLayout[] = [
 const TEXT_BLOCKS = '[data-markdown-text-style="assistant-message"] > :is(p, h1, h2, h3, h4, ul, ol, blockquote, hr)';
 // コードブロックの外枠とブロック数式。
 const WIDE_BLOCKS = '[data-markdown-text-style="assistant-message"] :is([data-markdown-copy][data-theme], [data-math-display="true"])';
-// 表の外枠。ChatGPTは表の幅を内容に合わせるため、左端と右端の上限だけを確かめる。
+// 表の外枠と、その中のtable要素。ChatGPT標準では外枠が内容の幅になるが、拡張の適用中は列の幅いっぱいになる。
 const TABLES = '[data-markdown-text-style="assistant-message"] > [data-markdown-table]';
+const TABLE_CONTENTS = `${TABLES} table`;
 const COMPOSER = "form[data-chatgpt-composer]";
 const USER_BUBBLES = "[data-user-message-bubble]";
 
@@ -130,9 +131,23 @@ async function expectSnapshotLayout(page: Page, name: string, expected: Expected
   wides.forEach((box, index) => expectBox(box, expected.column, `${label} code or math #${index}`));
 
   const columnRight = expected.column.left + expected.column.width;
-  for (const [index, box] of (await measureAll(page, TABLES)).entries()) {
-    expectBox(box, { left: expected.column.left }, `${label} table #${index}`);
-    expect(box.right, `${label} table #${index} right`).toBeLessThanOrEqual(columnRight + 0.5);
+  const tables = await measureAll(page, TABLES);
+  for (const [index, box] of tables.entries()) {
+    if (expected.mode === "wide") {
+      // 短い表も含めて、外枠は本文と同じ左端と幅になる。
+      expectBox(box, expected.column, `${label} table #${index}`);
+    } else {
+      // compactはChatGPT標準の表示で、外枠は内容の幅になる。
+      expectBox(box, { left: expected.column.left }, `${label} table #${index}`);
+      expect(box.right, `${label} table #${index} right`).toBeLessThanOrEqual(columnRight + 0.5);
+    }
+  }
+  if (expected.mode === "wide") {
+    // table要素は外枠の幅まで引き伸ばす。列より広い表は外枠の中で横にスクロールするため、列の幅以上になる。
+    for (const [index, box] of (await measureAll(page, TABLE_CONTENTS)).entries()) {
+      expectBox(box, { left: expected.column.left }, `${label} table content #${index}`);
+      expect(box.width, `${label} table content #${index} width`).toBeGreaterThanOrEqual(expected.column.width - 0.5);
+    }
   }
 
   const composer = await measure(page, COMPOSER);
@@ -147,7 +162,11 @@ async function expectSnapshotLayout(page: Page, name: string, expected: Expected
   });
 
   expect(await pageHorizontalOverflow(page), `${label} horizontal overflow`).toEqual({ document: 0, body: 0, main: 0, scrollRoot: 0 });
-  return { text: texts[0]!, codeOrMath: wides[0]!, composer };
+  const measured: Record<string, HorizontalBox> = { text: texts[0]!, codeOrMath: wides[0]!, composer };
+  if (tables.length > 0) {
+    measured.table = tables[0]!;
+  }
+  return measured;
 }
 
 test.skip(SNAPSHOT_DIR === undefined, "UIC_SNAPSHOT_DIR is not set; the real-DOM snapshot tests run only on a local machine");

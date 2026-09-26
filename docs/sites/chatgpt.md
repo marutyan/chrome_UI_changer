@@ -79,8 +79,9 @@ main
 - 会話列と入力欄の外枠の`--thread-content-max-width`を会話キャンバス幅にする。どちらもChatGPTの規則のまま中央に置かれるため、全要素の左端と右端がそろう。
 - 会話列と入力欄の外枠の`--wide-block-panel-max-width-override`を`100%`にする。ChatGPTは表や画像を会話列の右へはみ出させるが、この値でその上限が列の幅になり、右端が列からはみ出さない。
 - userの吹き出しは列の右端に寄り、上限は列の70%（ChatGPTの指定）のままになる。
-- 表は内容の幅（ChatGPTの指定）で列の左端から始まり、列の幅を超える分は表の中でスクロールする。コードと長い数式も、それぞれの中でスクロールする。
-- 印を付けるのは会話列と入力欄の外枠の2つだけで、ターン、発言、本文のブロック、吹き出しには付けない。
+- 表の外枠（`[data-markdown-table]`）は、ChatGPTが`width: fit-content`で内容の幅にするため、個別に印を付けて列の幅いっぱい（`width: 100%`）にする。列の少ない短い表も本文と同じ左端と幅になる。
+- 表の中身（table要素とその親）も`min-width: 100%`で外枠の幅まで引き伸ばす。ChatGPTが横長として扱わない表（`[data-wide-block]`のない表）に使う規則と同じで、枠だけを広げると表が左に寄って右に空白が残るため。列より広い表は、ChatGPTの内側のスクロール領域の中で横にスクロールする。コードと長い数式も、それぞれの中でスクロールする。
+- 印を付けるのは会話列、入力欄の外枠、会話列の中の表の外枠の3種類だけで、ターン、発言、ほかの本文のブロック、吹き出しには付けない。
 
 例（fixture: サイドバー260px、会話列と入力欄の左右padding 16px）:
 
@@ -124,8 +125,9 @@ main
 |---|---|---|
 | `uic-chatgpt-thread` | main内の会話列`[data-thread-user-message-navigation-content]` | `--thread-content-max-width`を会話キャンバス幅、`--wide-block-panel-max-width-override`を`100%`にする |
 | `uic-chatgpt-composer-frame` | 会話画面の入力欄を含む`[data-pip-obstacle="thread-footer"]`（mainの内側にあるときだけ） | 同上 |
+| `uic-chatgpt-table-frame` | 会話列の中の表の外枠`[data-markdown-table]` | `width: 100%`にし、中のtable要素とその親を`min-width: 100%`にする |
 
-content.cssが上書きするChatGPTの変数はこの2つだけで、単体テストで確かめる。コード（`[data-markdown-copy][data-theme]`）、表（`[data-markdown-table][data-wide-block]`）、ブロック数式（`[data-math-display="true"]`）は実DOMで確認した構造で、分類には使わず、E2Eの測定対象としてだけ使う。画像、Deep Research、ツールのカードは実DOMで未確認。
+content.cssが上書きするChatGPTの変数は`--thread-content-max-width`と`--wide-block-panel-max-width-override`の2つだけで、単体テストで確かめる。コード（`[data-markdown-copy][data-theme]`）とブロック数式（`[data-math-display="true"]`）は実DOMで確認した構造で、E2Eの測定対象としてだけ使う。画像、Deep Research、ツールのカードは実DOMで未確認。
 
 ### 保守
 
@@ -145,7 +147,7 @@ ChatGPTの更新で効かなくなった場合は、まず`chatgpt-selectors.ts`
 
 - 単体テスト（`tests/sites/chatgpt/`）: 寸法の純関数、会話画面の判定、付与計画、差分での付与と撤去、html要素への書き込みと撤去、ライフサイクルとの結線、`content.css`とclass名・CSS変数名の一致、上書きするChatGPTの変数。偽DOMは2026年9月の実DOMの属性と入れ子の順を再現する。
 - E2E（`tests/e2e/chatgpt/layout.spec.ts`、`lifecycle.spec.ts`）: fixtureを拡張入りのChromiumで開き、`getBoundingClientRect`で位置と幅を実測する。ON/OFF後の`outerHTML`の一致、高速な切り替え、SPA遷移、ストリーミング相当の追加、新規チャットと最初の送信、横スクロール、対象外画面、popupの状態表示を確かめる。
-- 手元専用のE2E（`tests/e2e/chatgpt/snapshot.spec.ts`）: 実DOMのスナップショットを`https://chatgpt.com/c/…`として配信し、1456px、1920px、2560px、1100px、900pxで本文、コード、表、数式、入力欄が同じ左端と幅になること、userの吹き出しが列の右端に寄ること、横スクロールがないこと、OFFでDOMが元へ戻ることを実測する。スナップショットにはscriptがなくReactが動かないため、SPAの動きはfixtureのE2Eで確かめる。
+- 手元専用のE2E（`tests/e2e/chatgpt/snapshot.spec.ts`）: 実DOMのスナップショットを`https://chatgpt.com/c/…`として配信し、1456px、1920px、2560px、1100px、900pxで本文、コード、表の外枠（短い表を含む）、数式、入力欄が同じ左端と幅になること、userの吹き出しが列の右端に寄ること、横スクロールがないこと、OFFでDOMが元へ戻ることを実測する。スナップショットにはscriptがなくReactが動かないため、SPAの動きはfixtureのE2Eで確かめる。
 
 ```sh
 # スナップショットのフォルダを渡したときだけ動く。渡さなければskipになる。
@@ -168,7 +170,7 @@ UIC_SNAPSHOT_DIR=/path/to/snapshots CHATGPT_SCREENSHOT_DIR=/path/to/shots npx pl
 | 1100px | wide | 79.19 / 994.63 | 1073.82 |
 | 900px | compact | 156.5 / 640 | 796.5 |
 
-表は3種類とも左端が列の左端と一致し、右端は列の右端を超えなかった。
+表の外枠は、wideの各幅で本文と同じ左端と幅になった（1456pxで88.08 / 1332.83、1920pxと2560pxで幅1680、1100pxで79.19 / 994.63）。table要素は列の幅以上で、列より広い表は外枠の中でスクロールする。900px（compact）はChatGPT標準の表示で、外枠は内容の幅（156.5 / 608）になった。
 
 ## 手動確認
 
@@ -199,6 +201,7 @@ UIC_SNAPSHOT_DIR=/path/to/snapshots CHATGPT_SCREENSHOT_DIR=/path/to/shots npx pl
 | 長いコードブロックが会話キャンバス幅で、コード内だけ横スクロールする | NOT RUN | |
 | コードブロックの見出し（言語名とコピー）がスクロール中も上に残る | NOT RUN | |
 | 列数の多い表が会話キャンバス幅までに収まり、右端が本文からはみ出さず、表の中だけ横スクロールする | NOT RUN | |
+| 列の少ない短い表の外枠と罫線が本文と同じ幅になる | NOT RUN | |
 | 表のコピーなどの操作ボタンが表の右上に出る | NOT RUN | |
 | 画像・グラフが会話キャンバス幅に収まり、右端が本文からはみ出さない | NOT RUN | |
 | ブロック数式が会話キャンバス幅で表示され、長い数式は数式の中だけ横スクロールする | NOT RUN | |

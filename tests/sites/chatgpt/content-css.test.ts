@@ -52,7 +52,7 @@ namespace ChatGptContentCssTests {
 
   test("content.css uses exactly the class names that the tagger can add", () => {
     const cssClasses = uniqueSorted([...readContentCss().matchAll(/\.(uic-chatgpt-[\w-]+)/g)].map((match) => match[1]!));
-    const expected = ["uic-chatgpt-composer-frame", "uic-chatgpt-thread"];
+    const expected = ["uic-chatgpt-composer-frame", "uic-chatgpt-table-frame", "uic-chatgpt-thread"];
     assert.deepEqual(cssClasses, expected);
     assert.deepEqual(uniqueSorted(Object.values(LAYOUT_CLASSES)), expected);
   });

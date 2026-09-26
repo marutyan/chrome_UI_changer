@@ -112,6 +112,7 @@
         max-width: max(100%, min(calc(50cqi + 50% - var(--padding-toolbar) - 24px), calc((100% + var(--wide-block-panel-max-width)) / 2)));
       }
       .table-scroller { overflow-x: auto; }
+      .table-container[data-wide-block] .table-scroller { display: flex; }
       .table-wrapper { width: fit-content; }
       table { border-collapse: collapse; }
       th, td { border-bottom: 1px solid #555; padding: 4px 8px; white-space: nowrap; }
@@ -233,6 +234,8 @@
                                               </div>
                                               <p data-markdown-han-text="true" dir="auto">列の多い表の例です。</p>
                                               <div class="table-container" data-markdown-table="true" data-wide-block="" tabindex="-1" id="table-container"><div class="table-scroller" id="table-scroller"><div class="table-wrapper"><table dir="auto"><thead><tr><th>列1</th><th>列2</th><th>列3</th><th>列4</th><th>列5</th><th>列6</th><th>列7</th><th>列8</th><th>列9</th><th>列10</th><th>列11</th><th>列12</th><th>列13</th><th>列14</th></tr></thead><tbody><tr><td>とても長いセルの内容 A-1</td><td>とても長いセルの内容 A-2</td><td>とても長いセルの内容 A-3</td><td>とても長いセルの内容 A-4</td><td>とても長いセルの内容 A-5</td><td>とても長いセルの内容 A-6</td><td>とても長いセルの内容 A-7</td><td>とても長いセルの内容 A-8</td><td>とても長いセルの内容 A-9</td><td>とても長いセルの内容 A-10</td><td>とても長いセルの内容 A-11</td><td>とても長いセルの内容 A-12</td><td>とても長いセルの内容 A-13</td><td>とても長いセルの内容 A-14</td></tr><tr><td>B-1</td><td>B-2</td><td>B-3</td><td>B-4</td><td>B-5</td><td>B-6</td><td>B-7</td><td>B-8</td><td>B-9</td><td>B-10</td><td>B-11</td><td>B-12</td><td>B-13</td><td>B-14</td></tr></tbody></table></div></div></div>
+                                              <p data-markdown-han-text="true" dir="auto">列の少ない短い表の例です。</p>
+                                              <div class="table-container" data-markdown-table="true" data-wide-block="" tabindex="-1" id="short-table"><div class="table-scroller"><div class="table-wrapper"><table dir="auto" id="short-table-content"><thead><tr><th>項目</th><th>値</th></tr></thead><tbody><tr><td>幅</td><td>会話キャンバス</td></tr></tbody></table></div></div></div>
                                               <p data-markdown-han-text="true" dir="auto">表の後の段落です。</p>
                                             </div>
                                           </div>

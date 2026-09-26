@@ -6,6 +6,8 @@ namespace UiChanger.ChatGpt {
     thread: "uic-chatgpt-thread",
     // 入力欄を含む下部の外枠。会話列と同じく、ChatGPTの列幅の変数を会話キャンバス幅へ置き換える。
     composerFrame: "uic-chatgpt-composer-frame",
+    // 会話列の中の表の外枠。列の幅いっぱいに広げ、短い表も本文と同じ幅にする。
+    tableFrame: "uic-chatgpt-table-frame",
   } as const;
 
   // 拡張が付けるclass名のどれか。付与計画の型に使い、一覧にない名前を付けられないようにする。

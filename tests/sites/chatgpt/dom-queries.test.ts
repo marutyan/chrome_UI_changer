@@ -2,7 +2,7 @@ namespace ChatGptDomQueriesTests {
   const test = require("node:test");
   const assert = require("node:assert/strict");
   const { h, asDocument, asElement, createConversationDocument, createNewChatDocument, createTurn, FakeDocument } = ChatGptTestDom;
-  const { findConversationMain, findThreadColumns, findComposerFrame } = UiChanger.ChatGpt;
+  const { findConversationMain, findThreadColumns, findTableFrames, findComposerFrame } = UiChanger.ChatGpt;
 
   // mainだけを差し替えた最小のdocumentを作る。会話画面でない画面の判定に使う。
   function documentWithBody(...children: ChatGptTestDom.FakeElement[]): ChatGptTestDom.FakeDocument {
@@ -53,6 +53,14 @@ namespace ChatGptDomQueriesTests {
     const { main, column } = createConversationDocument(createTurn("assistant", 1).turn);
     assert.deepEqual(findThreadColumns(asElement(main)), [asElement(column)]);
     assert.deepEqual(findThreadColumns(asElement(h("main", {}, threadComposer()))), []);
+  });
+
+  test("findTableFrames returns the table frames inside the column", () => {
+    const short = h("div", { "data-markdown-table": "true", "data-wide-block": "" }, h("table"));
+    const long = h("div", { "data-markdown-table": "true" }, h("div", {}, h("table")));
+    const { column } = createConversationDocument(createTurn("assistant", 1, h("p"), short, long).turn);
+    assert.deepEqual(findTableFrames(asElement(column)), [asElement(short), asElement(long)]);
+    assert.deepEqual(findTableFrames(asElement(h("div", {}, h("table")))), []);
   });
 
   test("findComposerFrame returns the footer that holds the conversation composer", () => {
