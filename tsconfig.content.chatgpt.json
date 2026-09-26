@@ -15,6 +15,14 @@
     "src/core/status-responder.ts",
     "src/core/dom-watchers.ts",
     "src/core/content-bootstrap.ts",
+    "src/sites/chatgpt/layout-names.ts",
+    "src/sites/chatgpt/chatgpt-selectors.ts",
+    "src/sites/chatgpt/layout-metrics.ts",
+    "src/sites/chatgpt/dom-queries.ts",
+    "src/sites/chatgpt/content-classifier.ts",
+    "src/sites/chatgpt/tag-plan.ts",
+    "src/sites/chatgpt/class-tagger.ts",
+    "src/sites/chatgpt/layout-style.ts",
     "src/sites/chatgpt/chatgpt-layout.ts",
     "src/sites/chatgpt/index.ts"
   ]
