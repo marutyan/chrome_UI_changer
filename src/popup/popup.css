@@ -1,54 +1,254 @@
-/* 仮のスタイル。見た目の仕上げはpopup担当が行う。 */
+/* popupの見た目。承認済みの試作の寸法と配色に合わせる。色は下のトークンだけで決め、ダークモードではトークンを差し替える。 */
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --panel: #ffffff;
+  --panel-ink: #1b1f2a;
+  /* 試作の#667085では現在タブの行（--accent-soft）の上で4.5:1に届かないため、少し濃くしている。 */
+  --panel-muted: #5d6678;
+  --panel-line: #e6e8ee;
+  --row-hover: #f4f6fa;
+  --accent: #3257d6;
+  --accent-soft: #e7ecfc;
+  /* OFFのスイッチの溝。背景との差を3:1以上にするため、試作の#c5cad6より濃くしている。 */
+  --track-off: #7d8699;
+  --knob: #ffffff;
+  /* フッターの点の色。--onは適用中、--warnは画面が狭く標準表示、--offはそれ以外。 */
+  --on: #1e8e5a;
+  --off: #8a93a6;
+  --warn: #b26a00;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --panel: #1d212b;
+    --panel-ink: #e8ebf2;
+    --panel-muted: #9aa3b5;
+    --panel-line: #2c323f;
+    --row-hover: #252a36;
+    --accent: #7d98ff;
+    --accent-soft: #27305a;
+    --track-off: #7d8699;
+    --knob: #f3f5f9;
+    --on: #43c486;
+    --off: #7d8699;
+    --warn: #e2a449;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Chromeはbodyの幅をpopupの幅にする。枠と影はChromeが描くため、試作のカードの枠線と影は付けない。 */
 body {
-  min-width: 280px;
+  width: 320px;
   margin: 0;
+  background: var(--panel);
+  color: var(--panel-ink);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
-.popup {
-  padding: 16px;
+.popup-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 12px;
+}
+
+.popup-icon {
+  flex: none;
+  display: block;
 }
 
 .popup-title {
-  margin: 0 0 12px;
-  font-size: 16px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.popup-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--panel-muted);
 }
 
 .site-list {
+  display: grid;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 4px 8px 8px;
   list-style: none;
 }
 
 .site-row-label {
-  display: flex;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 0;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
-.site-row[data-current="true"] .site-name {
-  font-weight: 600;
+.site-row-label:hover {
+  background: var(--row-hover);
+}
+
+.site-row[data-current="true"] .site-row-label {
+  background: var(--accent-soft);
+}
+
+/* ロゴの台。ロゴごとに形と太さが違うため、同じ大きさの台に載せて列をそろえる。 */
+.site-logo-tile {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--panel-line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+
+.site-logo {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .site-row-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.site-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.site-name {
+  font-weight: 600;
+}
+
+/* 現在タブのサイトの行だけに出す目印。 */
+.site-badge {
+  display: none;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.site-row[data-current="true"] .site-badge {
+  display: inline-block;
 }
 
 .site-host {
-  font-size: 12px;
-  opacity: 0.7;
+  font-size: 11.5px;
+  color: var(--panel-muted);
+}
+
+/* checkboxを透明にして溝の上へ重ね、見た目は溝とつまみで描く。キーボード操作とフォーカスはcheckboxが受ける。 */
+.site-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+}
+
+.site-toggle {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.site-toggle:disabled {
+  cursor: default;
+}
+
+/* 溝はcheckboxより後ろのDOMにあり上に重なるため、押下をcheckboxへ通す。 */
+.site-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  background: var(--track-off);
+  transition: background 0.15s;
+}
+
+.site-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+
+.site-toggle:checked + .site-switch-track {
+  background: var(--accent);
+}
+
+.site-toggle:checked + .site-switch-track::after {
+  transform: translateX(16px);
+}
+
+.site-toggle:focus-visible + .site-switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.popup-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--panel-line);
 }
 
 .tab-status {
-  margin: 8px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--panel-ink);
+}
+
+/* 状態の色付きの点。data-stateはpopup-status.tsのTabStateの値。 */
+.tab-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--off);
+}
+
+.tab-status[data-state="active"]::before {
+  background: var(--on);
+}
+
+.tab-status[data-state="compact"]::before {
+  background: var(--warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-switch-track,
+  .site-switch-track::after {
+    transition: none;
+  }
 }

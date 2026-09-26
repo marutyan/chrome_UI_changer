@@ -9,6 +9,8 @@ namespace UiChanger {
     readonly displayName: string;
     // popupに出す対象ホストの説明。
     readonly hostLabel: string;
+    // popupの行に出すサービスのロゴ。拡張のルート（dist/）からの相対パスで、static/icons/sites/に置く。
+    readonly logoPath: string;
     // manifestのcontent_scripts[].matchesと一致させるURLパターン。
     readonly matches: readonly string[];
   }
@@ -19,18 +21,21 @@ namespace UiChanger {
       id: "chatgpt",
       displayName: "ChatGPT",
       hostLabel: "chatgpt.com",
+      logoPath: "icons/sites/openai.svg",
       matches: ["https://chatgpt.com/*"],
     },
     {
       id: "gemini",
       displayName: "Gemini",
       hostLabel: "gemini.google.com",
+      logoPath: "icons/sites/googlegemini.svg",
       matches: ["https://gemini.google.com/*"],
     },
     {
       id: "x",
       displayName: "X",
       hostLabel: "x.com / twitter.com",
+      logoPath: "icons/sites/x.svg",
       matches: ["https://x.com/*", "https://twitter.com/*"],
     },
   ];

@@ -61,8 +61,11 @@ namespace ProjectStructureTests {
       "popup.html",
       "popup.js",
       "popup.css",
+      // popup.htmlの見出しが読む拡張アイコンと、SITE_DEFINITIONSが指すサービスのロゴ。
+      "icons/app-icon.svg",
       ...Object.values(manifest.icons ?? {}),
       ...Object.values(manifest.action?.default_icon ?? {}),
+      ...UiChanger.SITE_DEFINITIONS.map((site) => site.logoPath),
     ];
     for (const entry of manifest.content_scripts ?? []) {
       referenced.push(...(entry.js as string[]), ...(entry.css as string[]));

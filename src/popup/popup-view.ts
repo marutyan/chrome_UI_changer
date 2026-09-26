@@ -18,7 +18,7 @@ namespace UiChanger.Popup {
   }
 
   // templateからサイトごとの行を作ってsiteListへ追加し、サイトごとのcheckboxを返す。
-  // 行の内容はSITE_DEFINITIONSから作り、サイト名やホスト表示をHTMLへ重複して書かない。
+  // 行の内容はSITE_DEFINITIONSから作り、サイト名、ホスト表示、ロゴをHTMLへ重複して書かない。
   export function renderSiteRows(
     elements: PopupElements,
     sites: readonly SiteDefinition[],
@@ -36,6 +36,7 @@ namespace UiChanger.Popup {
       row.dataset.siteId = site.id;
       setFieldText(row, "name", site.displayName);
       setFieldText(row, "host", site.hostLabel);
+      setFieldImage(row, "logo", site.logoPath);
       elements.siteList.append(row);
       toggles.set(site.id, toggle);
     }
@@ -52,6 +53,14 @@ namespace UiChanger.Popup {
       } else {
         delete row.dataset.current;
       }
+    }
+  }
+
+  // 行の中のdata-field画像へロゴのパスを入れる。ロゴの対応はSITE_DEFINITIONSが持ち、HTMLへサイトごとに書かない。
+  function setFieldImage(row: HTMLElement, field: string, src: string): void {
+    const element = row.querySelector(`img[data-field="${field}"]`);
+    if (element instanceof HTMLImageElement) {
+      element.src = src;
     }
   }
 
