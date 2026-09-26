@@ -159,15 +159,31 @@ namespace GeminiLayoutPlanTests {
     assert.deepEqual(planned(plan, favicon), []);
   });
 
-  test("the composer, its path, its frame, and its inner input area are marked", () => {
+  test("the composer, its frame, and its inner input area are marked", () => {
+    // 実DOMでは入力欄（.input-area-container）がinput-containerの直下にあるため、枠との間の経路はない。
     const page = buildConversationDocument();
     const plan = Gemini.buildLayoutPlan(asElement(page.chatWindow));
-    const inputContainer = required(page.composer.parentElement);
-    const inputArea = required(page.composer.children[0]);
+    const fieldset = required(page.composer.children[0]);
+    const inputAreaV2 = required(fieldset.children[0]);
+    const inputArea = required(inputAreaV2.children[0]);
+    const chatContainer = required(page.inputContainer.parentElement);
     assert.equal(plan.composer, page.composer);
-    assert.deepEqual(planned(plan, page.bottom), ["composer-frame"]);
-    assert.deepEqual(planned(plan, inputContainer), ["composer-path"]);
+    assert.deepEqual(planned(plan, page.inputContainer), ["composer-frame"]);
     assert.deepEqual(planned(plan, page.composer), ["composer"]);
+    assert.deepEqual(planned(plan, fieldset), []);
+    assert.deepEqual(planned(plan, inputAreaV2), ["composer-inner"]);
     assert.deepEqual(planned(plan, inputArea), ["composer-inner"]);
+    assert.deepEqual(planned(plan, chatContainer), ["conversation-path"]);
+  });
+
+  test("the composer path covers the wrappers between a bottom container and the composer", () => {
+    const composer = el("div", { class: "input-area-container" }, el("rich-textarea"));
+    const inputContainer = el("input-container", {}, composer);
+    const bottom = el("div", { class: "bottom-container" }, inputContainer);
+    const column = el("chat-window", {}, el("div", { class: "conversation-container" }, el("model-response")), bottom);
+    const plan = Gemini.buildLayoutPlan(asElement(column));
+    assert.deepEqual(planned(plan, bottom), ["composer-frame"]);
+    assert.deepEqual(planned(plan, inputContainer), ["composer-path"]);
+    assert.deepEqual(planned(plan, composer), ["composer"]);
   });
 }

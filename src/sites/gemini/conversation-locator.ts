@@ -157,16 +157,19 @@ namespace UiChanger.Gemini {
     return null;
   }
 
-  // 入力欄の幅を決める枠を返す。画面下部の入力欄コンテナがあればそれを使う。
-  // なければ、子が1つだけの包み要素を最大5段まで遡る。移行元は新規チャット画面で会話の列全体まで遡っていたため、範囲を絞った。
+  // 入力欄の幅を決める枠を返す。画面下部の入力欄コンテナ、なければinput-containerがあればそれを使う。
+  // どちらもなければ、子が1つだけの包み要素を最大5段まで遡る。移行元は新規チャット画面で会話の列全体まで遡っていたため、範囲を絞った。
+  // 実DOMでは会話の履歴が描画される前に.chat-containerの子がinput-containerだけになることがあり、遡ると履歴ごと狭めるため、input-containerで止める。
   export function findComposerFrame(scope: Element, composer: Element): Element | null {
     const start = composer.parentElement;
     if (start === null || start === scope || !scope.contains(start)) {
       return null;
     }
-    const bottom = start.closest(BOTTOM_CONTAINER_SELECTOR);
-    if (bottom !== null && bottom !== scope && scope.contains(bottom)) {
-      return bottom;
+    for (const selector of [BOTTOM_CONTAINER_SELECTOR, INPUT_CONTAINER_SELECTOR]) {
+      const container = start.closest(selector);
+      if (container !== null && container !== scope && scope.contains(container)) {
+        return container;
+      }
     }
 
     let frame = start;
