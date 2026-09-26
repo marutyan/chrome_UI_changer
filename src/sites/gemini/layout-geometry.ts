@@ -3,22 +3,22 @@ namespace UiChanger.Gemini {
   export interface LayoutGeometry {
     // 要素の内側の幅（px）。表示されていなければ0。
     widthOf(element: Element): number;
-    // 入力欄の親と本文ブロックの位置を読む。測れる本文ブロックがなければnull。
-    readComposerAnchor(composer: Element, textBlocks: readonly Element[]): ComposerAnchor | null;
+    // 入力欄の基準の箱と本文の親の位置を読む。測れる本文の親がなければnull。
+    readComposerAnchor(composer: Element, contentRoots: readonly Element[]): ComposerAnchor | null;
   }
 
   // 本番用の実装。clientWidth、getBoundingClientRect、getComputedStyleを使う。
   export const DOCUMENT_LAYOUT_GEOMETRY: LayoutGeometry = {
     widthOf: (element) => element.clientWidth,
-    readComposerAnchor: (composer, textBlocks) => {
+    readComposerAnchor: (composer, contentRoots) => {
       const reference = readComposerReferenceBox(composer);
-      const textRect = findLastVisibleRect(textBlocks);
-      if (reference === null || textRect === null) {
+      const contentRect = findLastVisibleRect(contentRoots);
+      if (reference === null || contentRect === null) {
         return null;
       }
       return {
-        textLeftPx: textRect.left,
-        textWidthPx: textRect.width,
+        contentLeftPx: contentRect.left,
+        contentWidthPx: contentRect.width,
         containerLeftPx: reference.leftPx,
         containerWidthPx: reference.widthPx,
       };

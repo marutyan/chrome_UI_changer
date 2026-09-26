@@ -37,16 +37,16 @@ namespace GeminiLayoutPlanTests {
     assert.deepEqual(planned(plan, modelTurn), ["turn"]);
     assert.deepEqual(planned(plan, modelMessage), ["turn-frame", "assistant-message"]);
     assert.deepEqual(planned(plan, content), ["content-root"]);
-    assert.deepEqual(planned(plan, paragraph), ["text-block"]);
-    assert.deepEqual(planned(plan, pre), ["wide-block"]);
-    assert.deepEqual(planned(plan, codeBlock), ["wide-block"]);
-    assert.deepEqual(planned(plan, table), ["wide-block"]);
+    // 文章、コード、表は区別せず、すべて同じブロックの役割になる。
+    for (const block of [paragraph, pre, codeBlock, table]) {
+      assert.deepEqual(planned(plan, block), ["block"], block.localName);
+    }
     assert.deepEqual(planned(plan, bottom), ["composer-frame"]);
     assert.deepEqual(planned(plan, inputArea), ["composer"]);
-    assert.deepEqual(plan.textBlocks, [paragraph]);
+    assert.deepEqual(plan.contentRoots, [content]);
   });
 
-  test("tags the Gemini markdown content root and a nested table wrapper as a wide block", () => {
+  test("tags the Gemini markdown content root, its blocks, and the table scrollers inside a table wrapper", () => {
     // Geminiは1回の発言ごとにconversation-containerを作り、model-responseをその直下に置く。
     const main = el("main");
     const userConversation = main.append(el("div", { class: "conversation-container" }));
@@ -62,7 +62,10 @@ namespace GeminiLayoutPlanTests {
       .append(el("response-element"))
       .append(el("table-block"))
       .append(el("div", { class: "table-block new-table-style" }));
-    const table = tableBlock.append(el("table"));
+    // 実DOMでは.table-contentと.table-footerの左右のpaddingで表を中央に置いている。
+    const tableContent = tableBlock.append(el("div", { class: "table-content" }));
+    const table = tableContent.append(el("table"));
+    const tableFooter = tableBlock.append(el("div", { class: "table-footer" }));
     const secondParagraph = markdown.append(el("p"));
 
     const plan = Gemini.buildLayoutPlan(asElement(main));
@@ -70,13 +73,15 @@ namespace GeminiLayoutPlanTests {
     assert.deepEqual(planned(plan, modelConversation), ["conversation-path"]);
     assert.deepEqual(planned(plan, markdown), ["content-root"]);
     assert.deepEqual(planned(plan, messageContent), []);
-    assert.deepEqual(planned(plan, firstParagraph), ["text-block"]);
-    assert.deepEqual(planned(plan, tableWrapper), ["wide-block"]);
-    assert.deepEqual(planned(plan, secondParagraph), ["text-block"]);
-    assert.deepEqual(planned(plan, tableComponent), ["wide-inner"]);
-    assert.deepEqual(planned(plan, tableBlock), ["wide-inner", "wide-scroller"]);
-    assert.deepEqual(planned(plan, table), ["wide-inner", "wide-table"]);
-    assert.deepEqual(plan.textBlocks, [firstParagraph, secondParagraph]);
+    assert.deepEqual(planned(plan, firstParagraph), ["block"]);
+    assert.deepEqual(planned(plan, tableWrapper), ["block"]);
+    assert.deepEqual(planned(plan, secondParagraph), ["block"]);
+    assert.deepEqual(planned(plan, tableComponent), ["block-inner"]);
+    assert.deepEqual(planned(plan, tableBlock), ["block-inner", "block-scroller"]);
+    assert.deepEqual(planned(plan, tableContent), ["block-scroller"]);
+    assert.deepEqual(planned(plan, tableFooter), ["block-scroller"]);
+    assert.deepEqual(planned(plan, table), ["block-inner", "block-table"]);
+    assert.deepEqual(plan.contentRoots, [markdown]);
   });
 
   test("regression: a message directly under the container tags nothing above the column", () => {
@@ -145,18 +150,31 @@ namespace GeminiLayoutPlanTests {
     assert.equal(plan.roles.size, 2);
   });
 
-  test("images and media inside wide blocks are marked, inline images in text are not", () => {
+  test("images inside blocks are marked to fit the block, icon svgs are not", () => {
     const image = el("img");
     const figure = el("figure", {}, image);
     const favicon = el("img");
-    const citation = el("p", {}, el("span", {}, favicon));
+    const icon = el("svg");
+    const citation = el("p", {}, el("span", {}, favicon), el("button", {}, icon));
     const markdown = el("div", { class: "markdown" }, figure, citation);
     const column = el("chat-window", {}, el("div", { class: "conversation-container" }, el("model-response", {}, markdown)));
     const plan = Gemini.buildLayoutPlan(asElement(column));
-    assert.deepEqual(planned(plan, figure), ["wide-block"]);
-    assert.deepEqual(planned(plan, image), ["wide-media"]);
-    assert.deepEqual(planned(plan, citation), ["text-block"]);
-    assert.deepEqual(planned(plan, favicon), []);
+    assert.deepEqual(planned(plan, figure), ["block"]);
+    assert.deepEqual(planned(plan, image), ["block-media"]);
+    assert.deepEqual(planned(plan, citation), ["block"]);
+    assert.deepEqual(planned(plan, favicon), ["block-media"]);
+    assert.deepEqual(planned(plan, icon), []);
+  });
+
+  test("the response header and footer outside the markdown are aligned with it", () => {
+    // Geminiは応答の見出し欄とボタン欄を708px幅で中央に置く。本文の親と同じ左端へ揃えるための役割。
+    const page = buildConversationDocument();
+    const plan = Gemini.buildLayoutPlan(asElement(page.chatWindow));
+    const footer = required(page.modelResponse.querySelector(".response-container-footer"));
+    assert.deepEqual(planned(plan, footer), ["response-chrome"]);
+    // ボタンの並び（message-actions）もGeminiが708pxで中央に置くため、同じ役割にする。
+    assert.deepEqual(planned(plan, required(footer.children[0])), ["response-chrome"]);
+    assert.deepEqual(plan.contentRoots, [page.markdown]);
   });
 
   test("the composer, its frame, and its inner input area are marked", () => {

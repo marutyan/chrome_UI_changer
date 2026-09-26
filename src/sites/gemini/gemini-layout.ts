@@ -107,7 +107,7 @@ namespace UiChanger.Gemini {
 
       const metrics = calculateLayoutMetrics(this.deps.geometry.widthOf(measured));
       this.styleWriter.writeLayout(metrics);
-      // 寸法を書いた後に測ることで、新しい本文幅での本文の位置へ入力欄を揃える。
+      // 寸法を書いた後に測ることで、新しいキャンバス幅での本文の位置へ入力欄を揃える。
       this.styleWriter.writeComposerAlignment(metrics.compact ? null : this.measureComposerAlignment(plan));
       this.status = metrics.compact ? "compact" : "applied";
     }
@@ -122,12 +122,12 @@ namespace UiChanger.Gemini {
       return null;
     }
 
-    // 入力欄を本文の左端と幅へ揃える値を測る。入力欄か本文がなければnull。
+    // 入力欄を本文の親の左端と幅へ揃える値を測る。入力欄か本文の親がなければnull。
     private measureComposerAlignment(plan: LayoutPlan): ComposerAlignment | null {
       if (plan.composer === null) {
         return null;
       }
-      const anchor = this.deps.geometry.readComposerAnchor(plan.composer, plan.textBlocks);
+      const anchor = this.deps.geometry.readComposerAnchor(plan.composer, plan.contentRoots);
       return anchor === null ? null : calculateComposerAlignment(anchor);
     }
 

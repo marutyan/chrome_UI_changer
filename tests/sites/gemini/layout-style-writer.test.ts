@@ -8,7 +8,6 @@ namespace GeminiLayoutStyleWriterTests {
   const WIDE_METRICS: UiChanger.Gemini.LayoutMetrics = {
     mainWidthPx: 1600,
     gutterPx: 40,
-    textWidthPx: 1280,
     canvasWidthPx: 1520,
     compact: false,
   };
@@ -28,13 +27,12 @@ namespace GeminiLayoutStyleWriterTests {
     assert.equal(html.getAttribute("data-uic-gemini-enabled"), "true");
     assert.equal(html.getAttribute("data-uic-gemini-layout"), "wide");
     assert.equal(html.style.getPropertyValue("--uic-gemini-gutter"), "40px");
-    assert.equal(html.style.getPropertyValue("--uic-gemini-text-width"), "1280px");
     assert.equal(html.style.getPropertyValue("--uic-gemini-canvas-width"), "1520px");
   });
 
   test("writeLayout marks compact layouts", () => {
     const { html, writer } = setup();
-    writer.writeLayout({ mainWidthPx: 800, gutterPx: 20, textWidthPx: 760, canvasWidthPx: 760, compact: true });
+    writer.writeLayout({ mainWidthPx: 800, gutterPx: 20, canvasWidthPx: 760, compact: true });
     assert.equal(html.getAttribute("data-uic-gemini-layout"), "compact");
   });
 
@@ -47,10 +45,10 @@ namespace GeminiLayoutStyleWriterTests {
     assert.equal(html.attributeWrites, attributeWrites);
     assert.equal(html.style.writes, styleWrites);
 
-    writer.writeLayout({ mainWidthPx: 1700, gutterPx: 42.5, textWidthPx: 1360, canvasWidthPx: 1615, compact: false });
+    writer.writeLayout({ mainWidthPx: 1700, gutterPx: 42.5, canvasWidthPx: 1615, compact: false });
     assert.equal(html.style.getPropertyValue("--uic-gemini-gutter"), "42.5px");
     assert.equal(html.attributeWrites, attributeWrites);
-    assert.equal(html.style.writes, styleWrites + 3);
+    assert.equal(html.style.writes, styleWrites + 2);
   });
 
   test("writeLayout(null) removes the root attributes, size variables, and the empty style attribute", () => {

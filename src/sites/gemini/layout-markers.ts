@@ -21,15 +21,16 @@ namespace UiChanger.Gemini {
     // Userメッセージから吹き出しまでの間の要素と、吹き出し本体。
     "user-path",
     "user-bubble",
-    // Model応答の本文の親と、その直下の本文幅ブロック・キャンバス幅ブロック。
+    // Model応答の本文の親と、その直下のブロック。文章、コード、表、数式、画像をすべて会話キャンバスの幅にする。
     "content-root",
-    "text-block",
-    "wide-block",
-    // wide block内のコード・表・数式、表本体、横スクロールの枠、画像類。
-    "wide-inner",
-    "wide-table",
-    "wide-scroller",
-    "wide-media",
+    "block",
+    // ブロック内のコード・表・数式、表本体、横スクロールの枠、画像類。ブロックの幅いっぱいに広げる。
+    "block-inner",
+    "block-table",
+    "block-scroller",
+    "block-media",
+    // 本文の親の外にある応答の見出し欄、ボタン欄、思考過程の欄。本文と同じ左端と幅へ揃える。
+    "response-chrome",
     // 入力欄、その幅を決める枠、枠から入力欄までの間の要素、入力欄の内側。
     "composer",
     "composer-frame",
@@ -46,16 +47,15 @@ namespace UiChanger.Gemini {
     enabled: "data-uic-gemini-enabled",
     // 対象画面の幅を測れた間だけ"wide"または"compact"。
     layout: "data-uic-gemini-layout",
-    // 入力欄を本文の左端と幅へ揃える値を測れた間だけ"aligned"。
+    // 入力欄を本文の親の左端と幅へ揃える値を測れた間だけ"aligned"。
     composer: "data-uic-gemini-composer",
   } as const;
 
   // html要素のstyleへ書くCSS変数。値はすべてpx。
   export const CSS_VARIABLES = {
     gutter: "--uic-gemini-gutter",
-    textWidth: "--uic-gemini-text-width",
     canvasWidth: "--uic-gemini-canvas-width",
-    // 入力欄の親の内容領域の左端から本文の左端までの距離。
+    // 入力欄の基準の箱の左端から本文の親の左端までの距離。
     composerInset: "--uic-gemini-composer-inset",
     composerWidth: "--uic-gemini-composer-width",
   } as const;

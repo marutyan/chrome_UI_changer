@@ -103,35 +103,8 @@ namespace UiChanger.Gemini {
     "code-block",
   ].join(",");
 
-  // 本文の親の直下の子が、深さを問わずこれを含めばwide blockにする要素。横幅を要するブロック。
-  export const WIDE_DESCENDANT_TARGETS = [
-    "pre",
-    "table",
-    "figure",
-    "code-block",
-    '[role="table"]',
-    ".table-block",
-    "table-block",
-    ".table-block-component",
-    ".horizontal-scroll-wrapper",
-    '[class*="code-block"]',
-    '[class*="formatted-code-block"]',
-    ".katex-display",
-  ] as const;
-
-  // 本文の親の直下の子自身か、その子の直接の子である場合だけwide blockにする要素。
-  // 段落内の小さな画像を全幅にしないよう、深い位置のものは数えない。
-  export const WIDE_DIRECT_CHILD_TARGETS = [
-    "img",
-    "svg",
-    "canvas",
-    '[data-testid*="research" i]',
-    '[data-testid*="tool" i]',
-    '[data-test-id*="tool" i]',
-  ] as const;
-
-  // wide blockの内側で、wide blockの幅へ合わせて内部スクロールさせる要素。
-  export const WIDE_INNER_SELECTOR = [
+  // ブロックの内側で、ブロックの幅へ合わせて内部スクロールさせる要素。
+  export const BLOCK_INNER_SELECTOR = [
     "pre",
     "code-block",
     "table",
@@ -142,12 +115,23 @@ namespace UiChanger.Gemini {
     ".katex-display",
   ].join(",");
 
-  // wide blockの内側の表本体。列が多い表を内容に合わせて広げ、外側の枠でスクロールさせる。
-  export const WIDE_TABLE_SELECTOR = "table";
+  // ブロックの内側の表本体。列が多い表を内容に合わせて広げ、外側の枠でスクロールさせる。
+  export const BLOCK_TABLE_SELECTOR = "table";
 
-  // wide blockの内側で、Geminiが付ける最大幅を外す横スクロールの枠。
-  export const WIDE_SCROLLER_SELECTOR = ".table-block, .horizontal-scroll-wrapper";
+  // ブロックの内側で、Geminiが付ける最大幅と中央寄せの余白を外す、表の横スクロールの枠。
+  // 2026年9月の実DOMでは、.table-contentと.table-footerの左右のpaddingで表を900px幅の中央に置いている。
+  export const BLOCK_SCROLLER_SELECTOR = ".table-block, .horizontal-scroll-wrapper, .table-content, .table-footer";
 
-  // wide blockの内側で、枠からはみ出さないよう縮める画像類。
-  export const WIDE_MEDIA_SELECTOR = "img, figure, svg, canvas";
+  // ブロックの内側で、枠からはみ出さないよう縮める画像類。ボタンのアイコン（svg）は寸法を変えないよう含めない。
+  export const BLOCK_MEDIA_SELECTOR = "img, figure, canvas";
+
+  // Model応答の本文の親の外にある見出し欄、ボタン欄とその中身、思考過程の欄。
+  // Geminiはどれも708px幅で中央に置く（2026年9月の実DOMのCSS）ため、本文の親と同じ左端と幅へ揃える。
+  export const RESPONSE_CHROME_SELECTOR = [
+    ".response-container-header",
+    ".response-container-footer",
+    ".response-footer",
+    "message-actions",
+    ".thoughts-container",
+  ].join(",");
 }

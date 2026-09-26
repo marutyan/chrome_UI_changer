@@ -9,17 +9,13 @@ namespace GeminiLayoutMetricsTests {
     assert.equal(metrics.compact, true);
     assert.equal(metrics.gutterPx, 16);
     assert.equal(metrics.canvasWidthPx, 568);
-    assert.equal(metrics.textWidthPx, 568);
   });
 
-  test("text width grows from 1200px to the 1400px cap", () => {
-    assert.equal(calculateLayoutMetrics(1400).textWidthPx, 1200);
-    assert.equal(calculateLayoutMetrics(1600).textWidthPx, 1280);
-    assert.equal(calculateLayoutMetrics(1750).textWidthPx, 1400);
-    assert.equal(calculateLayoutMetrics(2200).textWidthPx, 1400);
-  });
-
-  test("canvas width never exceeds 1680px", () => {
+  test("the canvas is the column minus both gutters and never exceeds 1680px", () => {
+    // 文章もコードも表も同じ幅にするため、本文幅（1200〜1400px）の上限はない。
+    assert.equal(calculateLayoutMetrics(1400).canvasWidthPx, 1330);
+    assert.equal(calculateLayoutMetrics(1600).canvasWidthPx, 1520);
+    assert.equal(calculateLayoutMetrics(1768).canvasWidthPx, 1679.6);
     assert.equal(calculateLayoutMetrics(1800).canvasWidthPx, 1680);
     assert.equal(calculateLayoutMetrics(2200).canvasWidthPx, 1680);
   });
@@ -28,7 +24,6 @@ namespace GeminiLayoutMetricsTests {
     const metrics = calculateLayoutMetrics(Number.NaN);
     assert.equal(metrics.mainWidthPx, 0);
     assert.equal(metrics.canvasWidthPx, 0);
-    assert.equal(metrics.textWidthPx, 0);
     assert.equal(metrics.compact, true);
   });
 
@@ -37,7 +32,6 @@ namespace GeminiLayoutMetricsTests {
       const metrics = calculateLayoutMetrics(width);
       assert.equal(metrics.compact, true, `width ${width}`);
       assert.equal(metrics.canvasWidthPx, 0, `width ${width}`);
-      assert.equal(metrics.textWidthPx, 0, `width ${width}`);
     }
   });
 
@@ -47,7 +41,6 @@ namespace GeminiLayoutMetricsTests {
     assert.deepEqual(calculateLayoutMetrics(960), {
       mainWidthPx: 960,
       gutterPx: 24,
-      textWidthPx: 912,
       canvasWidthPx: 912,
       compact: false,
     });
@@ -63,53 +56,51 @@ namespace GeminiLayoutMetricsTests {
     assert.deepEqual(calculateLayoutMetrics(1848), {
       mainWidthPx: 1848,
       gutterPx: 46.2,
-      textWidthPx: 1400,
       canvasWidthPx: 1680,
       compact: false,
     });
     assert.deepEqual(calculateLayoutMetrics(1612), {
       mainWidthPx: 1612,
       gutterPx: 40.3,
-      textWidthPx: 1289.6,
       canvasWidthPx: 1531.4,
       compact: false,
     });
   });
 
-  test("composer alignment copies the text block's left edge and width", () => {
+  test("composer alignment copies the content root's left edge and width", () => {
     assert.deepEqual(
-      calculateComposerAlignment({ textLeftPx: 208, textWidthPx: 1400, containerLeftPx: 72, containerWidthPx: 1848 }),
-      { insetPx: 136, widthPx: 1400 },
+      calculateComposerAlignment({ contentLeftPx: 156, contentWidthPx: 1680, containerLeftPx: 72, containerWidthPx: 1848 }),
+      { insetPx: 84, widthPx: 1680 },
     );
   });
 
   test("composer alignment never leaves the container", () => {
-    // 本文が親より左にある場合は左端へ付け、親の幅を超える分は削る。
+    // 本文の親が基準の箱より左にある場合は左端へ付け、親の幅を超える分は削る。
     assert.deepEqual(
-      calculateComposerAlignment({ textLeftPx: 50, textWidthPx: 1000, containerLeftPx: 100, containerWidthPx: 800 }),
+      calculateComposerAlignment({ contentLeftPx: 50, contentWidthPx: 1000, containerLeftPx: 100, containerWidthPx: 800 }),
       { insetPx: 0, widthPx: 800 },
     );
     assert.deepEqual(
-      calculateComposerAlignment({ textLeftPx: 700, textWidthPx: 400, containerLeftPx: 100, containerWidthPx: 800 }),
+      calculateComposerAlignment({ contentLeftPx: 700, contentWidthPx: 400, containerLeftPx: 100, containerWidthPx: 800 }),
       { insetPx: 600, widthPx: 200 },
     );
   });
 
   test("composer alignment rejects hidden or invalid measurements", () => {
     assert.equal(
-      calculateComposerAlignment({ textLeftPx: 0, textWidthPx: 0, containerLeftPx: 0, containerWidthPx: 800 }),
+      calculateComposerAlignment({ contentLeftPx: 0, contentWidthPx: 0, containerLeftPx: 0, containerWidthPx: 800 }),
       null,
     );
     assert.equal(
-      calculateComposerAlignment({ textLeftPx: 10, textWidthPx: 100, containerLeftPx: 0, containerWidthPx: 0 }),
+      calculateComposerAlignment({ contentLeftPx: 10, contentWidthPx: 100, containerLeftPx: 0, containerWidthPx: 0 }),
       null,
     );
     assert.equal(
-      calculateComposerAlignment({ textLeftPx: Number.NaN, textWidthPx: 100, containerLeftPx: 0, containerWidthPx: 800 }),
+      calculateComposerAlignment({ contentLeftPx: Number.NaN, contentWidthPx: 100, containerLeftPx: 0, containerWidthPx: 800 }),
       null,
     );
     assert.equal(
-      calculateComposerAlignment({ textLeftPx: 900, textWidthPx: 100, containerLeftPx: 0, containerWidthPx: 800 }),
+      calculateComposerAlignment({ contentLeftPx: 900, contentWidthPx: 100, containerLeftPx: 0, containerWidthPx: 800 }),
       null,
     );
   });
