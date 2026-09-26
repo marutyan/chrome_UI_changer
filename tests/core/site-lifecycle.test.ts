@@ -122,6 +122,24 @@ namespace SiteLifecycleTests {
     assert.equal(lifecycle.getSnapshot().enabled, true);
   });
 
+  test("stop still restores the standard layout when unsubscribing fails", async () => {
+    const layout = new RecordingLayout();
+    const store = new UiChanger.InMemorySiteSettingsStore();
+    // 拡張との接続が切れた後のchrome.storage.onChanged.removeListenerの失敗を再現する。
+    store.subscribeEnabled = () => () => {
+      throw new Error("Extension context invalidated.");
+    };
+    const errors = createErrorLog();
+    const lifecycle = new UiChanger.SiteLifecycle("x", layout, store, errors.report);
+    await lifecycle.start();
+
+    lifecycle.stop();
+    lifecycle.stop();
+    assert.deepEqual(layout.calls, ["enable", "disable"]);
+    assert.equal(errors.messages.length, 1);
+    assert.equal(lifecycle.getSnapshot().enabled, false);
+  });
+
   test("a load that finishes after stop does not enable the layout", async () => {
     const layout = new RecordingLayout();
     const store = new DeferredLoadStore();

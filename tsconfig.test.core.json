@@ -14,6 +14,7 @@
     "src/core/site-lifecycle.ts",
     "src/core/status-responder.ts",
     "src/core/dom-watchers.ts",
+    "src/core/extension-context.ts",
     "src/core/content-bootstrap.ts",
     "src/popup/popup-status.ts",
     "tests/support/node-test-globals.d.ts",
@@ -22,6 +23,7 @@
     "tests/core/site-lifecycle.test.ts",
     "tests/core/messages.test.ts",
     "tests/core/dom-watchers.test.ts",
+    "tests/core/extension-context.test.ts",
     "tests/core/popup-status.test.ts",
     "tests/core/project-structure.test.ts"
   ]

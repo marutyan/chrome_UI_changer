@@ -35,9 +35,7 @@ export async function openGeminiPage(
   const page = await openFixturePage(context, url);
   await page.setViewportSize(viewport);
   const probe = await PopupPage.open(context, extensionId);
-  await expect
-    .poll(async () => (await probe.requestStatusFromAllTabs()).some((response) => response.siteId === "gemini"))
-    .toBe(true);
+  await probe.waitForSiteContentScript("gemini");
   await probe.page.close();
   await page.bringToFront();
   await waitForFrames(page);

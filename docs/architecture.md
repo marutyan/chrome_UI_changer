@@ -11,14 +11,15 @@
 
 | ファイル | 責務 |
 |---|---|
-| `src/core/sites.ts` | サイト定義の単一情報源（`SiteId`、表示名、ホスト表示、matches）。popupの行とmanifestの照合に使う |
+| `src/core/sites.ts` | サイト定義の単一情報源（`SiteId`、表示名、ホスト表示、ロゴ、matches）。popupの行とmanifestの照合に使う |
 | `src/core/settings-store.ts` | サイト別ON/OFFの保存と購読（`SiteSettingsStore`、`chrome.storage.local`実装、テスト用メモリ実装）。キーは`layoutEnabled.<id>`、既定値はON |
 | `src/core/site-layout.ts` | サイトのレイアウト実装が満たす`SiteLayout`と`LayoutStatus` |
 | `src/core/site-lifecycle.ts` | 設定を読み、ONならenable、OFFならdisableし、設定変更に追従する。多重呼び出し、読み込み中の変更、失敗を吸収する |
 | `src/core/messages.ts` | popupとcontent scriptの間のメッセージ型、作成、検証 |
 | `src/core/status-responder.ts` | content script側で状態問い合わせへ応答するlistenerの登録 |
 | `src/core/dom-watchers.ts` | 3サイト共通の監視部品（rAFでの間引き、MutationObserverとResizeObserverの張り外し） |
-| `src/core/content-bootstrap.ts` | content scriptの合成ルート。storage、ライフサイクル、応答listenerを結線する |
+| `src/core/extension-context.ts` | 拡張の再読み込み・更新で取り残されたcontent scriptを検出する`ExtensionContextWatcher` |
+| `src/core/content-bootstrap.ts` | content scriptの合成ルート。storage、ライフサイクル、応答listener、拡張との接続確認を結線する |
 | `src/sites/<id>/` | サイト固有のレイアウト実装、入口`index.ts`、`content.css` |
 | `src/popup/popup-status.ts` | 現在タブの応答から表示内容を決める純関数 |
 | `src/popup/popup-view.ts` | popupのDOMの取得と描画 |
@@ -47,8 +48,9 @@ content scriptの起動順は次のとおり。
 
 1. `index.ts`が`startSiteContentScript(siteId, layout)`を呼ぶ
 2. 状態問い合わせのlistenerを先に登録する
-3. `SiteLifecycle.start()`が設定の購読を始め、保存値を読む
-4. ONなら`layout.enable()`を呼ぶ。以後は変更通知ごとに状態が変わるときだけ`enable`または`disable`を呼ぶ
+3. 拡張との接続確認（`ExtensionContextWatcher`）を始める
+4. `SiteLifecycle.start()`が設定の購読を始め、保存値を読む
+5. ONなら`layout.enable()`を呼ぶ。以後は変更通知ごとに状態が変わるときだけ`enable`または`disable`を呼ぶ
 
 ## 失敗時の動作
 
@@ -56,6 +58,15 @@ content scriptの起動順は次のとおり。
 - `enable()`が例外を投げた場合は記録し、付与途中の変更を残さないよう`disable()`を呼ぶ。次にONへ変わったときに再び`enable()`を試す。
 - 読み込み中に変更通知が届いた場合は、変更通知の値を正とし、古い読み込み結果を使わない。
 - popupは不正な応答を「対象外」と同じに扱う。
+
+## 拡張の再読み込み・更新
+
+拡張を再読み込み・更新すると、開いたままのタブの古いcontent scriptは拡張との接続を失う。設定の変更通知もpopupの問い合わせも届かなくなり、Chromeは新しいcontent scriptを既存のタブへ入れない。popupはそのタブを「This tab is not a supported site」と表示する。
+
+- 古いcontent scriptは`ExtensionContextWatcher`で接続切れを検出し、`SiteLifecycle.stop()`で購読を外して`layout.disable()`を呼ぶ。ページは再読み込みなしで標準表示へ戻り、popupの「対象外」表示と一致する。以後は何もしない。
+- 接続切れは`chrome.runtime.id`が`undefined`になることで判定する。拡張の再読み込みはページへイベントを送らないため、ページのイベント（`visibilitychange`、`focus`、`pageshow`）のたびと、2秒ごと（`EXTENSION_CONTEXT_CHECK_INTERVAL_MS`）に確かめる。確認はプロパティを1回読むだけで、background service workerや権限は使わない。
+- 接続が切れた後は購読解除のchrome API呼び出しが失敗しうるため、`stop()`は失敗を記録して標準表示へ戻す処理を続ける。
+- 再び横長レイアウトにするには、対象タブを再読み込みして新しいcontent scriptを入れる。
 
 ## サイト実装の契約
 
@@ -93,7 +104,8 @@ content scriptの起動順は次のとおり。
 
 ## popupの契約
 
-- `popup.html`の`#site-list`、`#site-row-template`、`#tab-status`と、template内の`data-field="name"`、`data-field="host"`、`input[data-field="toggle"]`を`popup-view.ts`が使う。
+- `popup.html`の`#site-list`、`#site-row-template`、`#tab-status`と、template内の`img[data-field="logo"]`、`data-field="name"`、`data-field="host"`、`input[data-field="toggle"]`を`popup-view.ts`が使う。
+- `img[data-field="logo"]`の`src`には`SiteDefinition.logoPath`（`dist/`からの相対パス。元ファイルは`static/icons/sites/`）が入る。ロゴとサイトの対応は`SITE_DEFINITIONS`だけが持ち、HTMLへサイトごとに書かない。
 - 行の最上位要素には`data-site-id`が付き、現在タブのサイトの行には`data-current="true"`が付く。
 - `#tab-status`には文言と`data-state`（`checking` / `active` / `standard` / `compact` / `unavailable` / `unsupported`）が入る。
 
@@ -103,7 +115,7 @@ content scriptの起動順は次のとおり。
 - E2E: `tests/e2e/`。`tests/e2e/helpers/`の共有helperを使う。
   - `extension-test.ts`: `dist/`を読み込んだChromiumを`launchPersistentContext`で起動する`test`。拡張IDは`dist/`の絶対パスから計算する（Chromeが展開済み拡張のIDを決める方法と同じ）。service workerを持たないため、Playwrightからは他の方法でIDを得られない。
   - `site-fixtures.ts`: `page.route`相当の`context.route`で実サイトのURLへローカルのHTMLを返し、それ以外のhttp(s)には404を返す。実サイトへは通信しない。
-  - `popup-page.ts`: popupを開き、行、スイッチ、フッター、保存値を操作する。`currentTab`を渡すと、そのタブを前面にしてからpopupを読み込み、本番と同じ`tabs.query`でそのタブを「現在タブ」にする。
+  - `popup-page.ts`: popupを開き、行、スイッチ、フッター、保存値を操作する。開いたサイトのタブでcontent scriptが応答するまで待つ（`waitForSiteContentScript`）。`currentTab`を渡すと、そのタブを前面にしてからpopupを読み込み、本番と同じ`tabs.query`でそのタブを「現在タブ」にする。
 
 ## サイト別の文書
 

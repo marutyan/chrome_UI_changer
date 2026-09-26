@@ -37,7 +37,7 @@ test("each site's content script is injected only on its URLs and answers status
   expect(responses.map((response) => response.siteId).sort()).toEqual(
     SITE_URLS.map((site) => site.siteId).sort(),
   );
-  // 仮実装のサイトは既定でONだが対象画面を特定しないため"unavailable"を返す。
+  // fixtureは最小限のHTMLで各サイトの対象画面を含まないため、既定のONでも"unavailable"を返す。
   for (const response of responses) {
     expect(response).toMatchObject({ enabled: true, status: "unavailable" });
   }

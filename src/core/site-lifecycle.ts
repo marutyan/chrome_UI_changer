@@ -51,13 +51,19 @@ namespace UiChanger {
     }
 
     // 購読を解除し、レイアウトを外して標準表示へ戻す。
+    // 拡張との接続が切れた後はchrome APIの購読解除が失敗しうるため、失敗は記録するだけにして標準表示へ戻す処理を続ける。
     stop(): void {
       if (this.unsubscribe === null) {
         return;
       }
-      this.unsubscribe();
+      const unsubscribe = this.unsubscribe;
       this.unsubscribe = null;
       this.session++;
+      try {
+        unsubscribe();
+      } catch (error) {
+        this.reportError("Failed to unsubscribe from the setting.", error);
+      }
       this.applySetting(false);
     }
 

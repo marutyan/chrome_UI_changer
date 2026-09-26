@@ -57,6 +57,7 @@ interface UiChangerTabsApi {
 
 declare const chrome: {
   storage: UiChangerStorageApi;
-  runtime: { onMessage: UiChangerMessageEvent };
+  // idは拡張のID。拡張の再読み込み・更新で古いcontent scriptの文脈が無効になるとundefinedになる。
+  runtime: { id?: string; onMessage: UiChangerMessageEvent };
   tabs: UiChangerTabsApi;
 };

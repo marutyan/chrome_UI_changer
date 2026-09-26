@@ -71,6 +71,14 @@ export class PopupPage {
     });
   }
 
+  // siteIdのcontent scriptが開いているタブのうち1つで状態問い合わせへ応答するまで待つ。応答すれば設定の読み込みと最初の適用が終わっている。
+  // サイトのfixtureを開いた直後に使う。同じサイトのタブを1つだけ開いている前提で、2つ以上が応答すると待ち続けて失敗する。
+  async waitForSiteContentScript(siteId: UiChanger.SiteId): Promise<void> {
+    await expect
+      .poll(async () => (await this.requestStatusFromAllTabs()).filter((response) => response.siteId === siteId).length)
+      .toBe(1);
+  }
+
   // popupの現在タブがpopup自身ではないことを確かめる。前面化に失敗したままテストが進むのを防ぐ。
   private async expectCurrentTabIsNotPopup(): Promise<void> {
     const sameTab = await this.page.evaluate(async () => {

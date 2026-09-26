@@ -63,9 +63,7 @@ export async function openX(
   const page = await openFixturePage(context, url);
   await page.setViewportSize({ width: viewport.width, height: viewport.height ?? 1000 });
   await page.bringToFront();
-  await expect
-    .poll(async () => (await controller.requestStatusFromAllTabs()).filter((response) => response.siteId === "x").length)
-    .toBe(1);
+  await controller.waitForSiteContentScript("x");
   await settle(page);
   return page;
 }
