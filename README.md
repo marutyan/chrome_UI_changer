@@ -4,7 +4,7 @@ ChatGPT、Gemini、Xの画面を横長ディスプレイへ合わせるChrome拡
 
 ## 現在の状態
 
-共通基盤（設定、ライフサイクル、popup、build、テスト）だけを実装した段階です。各サイトのレイアウトは仮実装で、ページには何もしません。移植の詳細は各サイトの文書に書きます。
+共通基盤（設定、ライフサイクル、popup、build、テスト）の上に、ChatGPT、Gemini、Xの3サイトのレイアウトを移植済みです。各サイトの設計、selectorの方針、手動確認の手順は各サイトの文書に書きます。
 
 - [ChatGPT](docs/sites/chatgpt.md)
 - [Gemini](docs/sites/gemini.md)
@@ -63,9 +63,11 @@ popupの各行のサービスロゴは`static/icons/sites/`に置き、取得元
 
 1. `npm run build`を実行する
 2. `chrome://extensions/`を開き、「デベロッパー モード」を有効にする
-3. 「パッケージ化されていない拡張機能を読み込む」で、このリポジトリの`dist/`を選ぶ
+3. 移行元の3拡張（ChatGPT / Gemini / X向けの別々の拡張）を入れている場合は無効にする。同じページへ2つの拡張のレイアウトが二重に適用されるのを避けるため
+4. 「パッケージ化されていない拡張機能を読み込む」で、このリポジトリの`dist/`を選ぶ
+5. 開いていた対象サイトのタブを再読み込みする
 
-更新後は`npm run build`を実行し、拡張機能と対象サイトのタブを再読み込みしてください。拡張機能だけを再読み込みすると、開いたままのタブには新しいcontent scriptが入らず、popupは「This tab is not a supported site」と表示します。
+拡張を更新したときは、`npm run build`を実行して拡張機能を再読み込みし、対象サイトのタブも再読み込みしてください。Chromeは開いたままのタブへ新しいcontent scriptを入れません。タブを再読み込みするまでは、古いcontent scriptが拡張との接続切れを検出してページを標準表示へ戻し、popupはそのタブを「This tab is not a supported site」と表示します。
 
 ## 使い方
 

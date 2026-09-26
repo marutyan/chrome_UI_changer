@@ -11,7 +11,7 @@
 
 | ファイル | 責務 |
 |---|---|
-| `src/core/sites.ts` | サイト定義の単一情報源（`SiteId`、表示名、ホスト表示、matches）。popupの行とmanifestの照合に使う |
+| `src/core/sites.ts` | サイト定義の単一情報源（`SiteId`、表示名、ホスト表示、ロゴ、matches）。popupの行とmanifestの照合に使う |
 | `src/core/settings-store.ts` | サイト別ON/OFFの保存と購読（`SiteSettingsStore`、`chrome.storage.local`実装、テスト用メモリ実装）。キーは`layoutEnabled.<id>`、既定値はON |
 | `src/core/site-layout.ts` | サイトのレイアウト実装が満たす`SiteLayout`と`LayoutStatus` |
 | `src/core/site-lifecycle.ts` | 設定を読み、ONならenable、OFFならdisableし、設定変更に追従する。多重呼び出し、読み込み中の変更、失敗を吸収する |
@@ -104,7 +104,8 @@ content scriptの起動順は次のとおり。
 
 ## popupの契約
 
-- `popup.html`の`#site-list`、`#site-row-template`、`#tab-status`と、template内の`data-field="name"`、`data-field="host"`、`input[data-field="toggle"]`を`popup-view.ts`が使う。
+- `popup.html`の`#site-list`、`#site-row-template`、`#tab-status`と、template内の`img[data-field="logo"]`、`data-field="name"`、`data-field="host"`、`input[data-field="toggle"]`を`popup-view.ts`が使う。
+- `img[data-field="logo"]`の`src`には`SiteDefinition.logoPath`（`dist/`からの相対パス。元ファイルは`static/icons/sites/`）が入る。ロゴとサイトの対応は`SITE_DEFINITIONS`だけが持ち、HTMLへサイトごとに書かない。
 - 行の最上位要素には`data-site-id`が付き、現在タブのサイトの行には`data-current="true"`が付く。
 - `#tab-status`には文言と`data-state`（`checking` / `active` / `standard` / `compact` / `unavailable` / `unsupported`）が入る。
 
