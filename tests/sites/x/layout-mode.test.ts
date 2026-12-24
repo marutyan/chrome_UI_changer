@@ -1,4 +1,4 @@
-// resolveLayoutMode（表示モードの純関数）の単体テスト。移行元tests/layout-metrics.test.tsを移植し、Xの実際の幅での境界を足す。
+// resolveLayoutMode（表示モードの純関数）の単体テスト。Xの実際のナビ幅での境界も確かめる。
 // 期待値は実装の定数から計算せず、リテラルで書く（定数が変わったら気づけるようにする）。
 namespace XLayoutModeTests {
   const test = require("node:test");

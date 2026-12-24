@@ -15,11 +15,11 @@ namespace UiChanger.Gemini {
     COMPOSER_EVIDENCE_SELECTOR,
   ].join(",");
 
-  // 入力欄の枠を探すときに遡る祖先の上限。移行元と同じく5段までにする。
+  // 入力欄の枠を探すときに遡る祖先の段数の上限。遡りすぎて入力欄以外を含む大きな要素を枠にしないよう限る。
   const MAX_COMPOSER_FRAME_DEPTH = 5;
 
   // 会話画面の範囲を探す。会話の証拠がなければnullを返す。
-  // 移行元は証拠のない<main>もfallbackとして返しており、設定画面などにも適用していたため、証拠を必須にした。
+  // <main>は設定画面などにもあるため、<main>があるだけでは会話画面とみなさない。
   export function findConversationRegion(root: ParentNode): ConversationRegion | null {
     const main = root.querySelector(MAIN_SELECTOR);
     const evidenceInMain = main?.querySelector(CONVERSATION_EVIDENCE_SELECTOR) ?? null;
@@ -71,7 +71,7 @@ namespace UiChanger.Gemini {
     return false;
   }
 
-  // メッセージがModelの応答ならtrue。ModelとUserの両方に一致する要素はModelとして扱う（移行元と同じ）。
+  // メッセージがModelの応答ならtrue。ModelとUserの両方に一致する要素はModelとして扱う。
   export function isAssistantMessage(message: Element): boolean {
     return message.matches(ASSISTANT_SELECTOR);
   }
@@ -113,7 +113,7 @@ namespace UiChanger.Gemini {
   }
 
   // startから祖先へ遡り、stopExclusiveの手前までの要素を返す。stopExclusiveがstartの祖先でなければ空にする。
-  // 移行元はstopExclusiveに届かないときhtml要素まで遡って目印を付け、OFF後も残していた。
+  // stopExclusiveに届かないまま集めた祖先を返すと、html要素まで目印が付き、無関係な祖先の幅まで変わるため。
   export function collectAncestorsUntil(start: Element | null, stopExclusive: Element): Element[] {
     const path: Element[] = [];
     let current = start;
@@ -158,7 +158,7 @@ namespace UiChanger.Gemini {
   }
 
   // 入力欄の幅を決める枠を返す。画面下部の入力欄コンテナ、なければinput-containerがあればそれを使う。
-  // どちらもなければ、子が1つだけの包み要素を最大5段まで遡る。移行元は新規チャット画面で会話の列全体まで遡っていたため、範囲を絞った。
+  // どちらもなければ、子が1つだけの包み要素を最大5段まで遡る。子が複数ある要素まで遡ると、新規チャット画面で見出しごと狭めるため、そこで止める。
   // 実DOMでは会話の履歴が描画される前に.chat-containerの子がinput-containerだけになることがあり、遡ると履歴ごと狭めるため、input-containerで止める。
   export function findComposerFrame(scope: Element, composer: Element): Element | null {
     const start = composer.parentElement;

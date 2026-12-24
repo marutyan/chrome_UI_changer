@@ -11,7 +11,7 @@ namespace GeminiLayoutPlanTests {
   }
 
   test("tags model-response, user-query, the conversation container, and the composer", () => {
-    // 移行元テストの構造（ターンをdiv.turnで包む形）を移植したもの。
+    // ターンをdiv.turnで包む構造でも役割が付くことを確かめる。
     const main = el("main");
     const conversation = main.append(el("div", { class: "conversation-container" }));
     const userTurn = conversation.append(el("div", { class: "turn" }));
@@ -85,7 +85,7 @@ namespace GeminiLayoutPlanTests {
   });
 
   test("regression: a message directly under the container tags nothing above the column", () => {
-    // 移行元はメッセージ自身がターンのとき、幅の経路の目印をhtml要素まで付けていた。
+    // メッセージ自身がターンのとき、祖先の範囲を限らないと幅の経路の目印がhtml要素まで付く。
     const page = buildConversationDocument();
     const plan = Gemini.buildLayoutPlan(asElement(page.chatWindow));
     assert.deepEqual(planned(plan, page.modelResponse), ["turn", "turn-frame", "assistant-message"]);
@@ -97,7 +97,7 @@ namespace GeminiLayoutPlanTests {
   });
 
   test("regression: the plan is stable after tagging a nested turn", () => {
-    // 移行元は付けたclass名（gcuic-turn-frame）が[class*="turn"]に一致し、再計算のたびにターンが1段ずつ内側へずれていた。
+    // 付けた目印がターンを探すselector（[class*="turn"]）に一致すると、再計算のたびにターンが1段ずつ内側へずれる。
     const message = el("model-response", {}, el("message-content", {}, el("p")));
     const inner = el("div", { class: "inner" }, message);
     const outer = el("div", { class: "outer" }, inner);

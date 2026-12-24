@@ -1,15 +1,15 @@
-/* popupの見た目。承認済みの試作の寸法と配色に合わせる。色は下のトークンだけで決め、ダークモードではトークンを差し替える。 */
+/* popupの見た目。色は下のトークンだけで決め、ダークモードではトークンを差し替える。 */
 :root {
   color-scheme: light;
   --panel: #ffffff;
   --panel-ink: #1b1f2a;
-  /* 試作の#667085では現在タブの行（--accent-soft）の上で4.5:1に届かないため、少し濃くしている。 */
+  /* 現在タブの行（--accent-soft）の上でも、文字のコントラスト比が4.5:1以上になる濃さにする。 */
   --panel-muted: #5d6678;
   --panel-line: #e6e8ee;
   --row-hover: #f4f6fa;
   --accent: #3257d6;
   --accent-soft: #e7ecfc;
-  /* OFFのスイッチの溝。背景との差を3:1以上にするため、試作の#c5cad6より濃くしている。 */
+  /* OFFのスイッチの溝。背景とのコントラスト比が3:1以上になる濃さにする。 */
   --track-off: #7d8699;
   --knob: #ffffff;
   /* フッターの点の色。--onは適用中、--warnは画面が狭く標準表示、--offはそれ以外。 */
@@ -42,7 +42,7 @@
   box-sizing: border-box;
 }
 
-/* Chromeはbodyの幅をpopupの幅にする。枠と影はChromeが描くため、試作のカードの枠線と影は付けない。 */
+/* Chromeはbodyの幅をpopupの幅にする。枠と影はChromeが描くため、ここでは付けない。 */
 body {
   width: 320px;
   margin: 0;

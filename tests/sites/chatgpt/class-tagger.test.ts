@@ -42,7 +42,7 @@ namespace ChatGptClassTaggerTests {
 
   test("apply removes classes that are no longer planned", () => {
     // SPA遷移で会話列や外枠が作り直された場合に、古い要素へ印を残さない。
-    // 移行元は付け足すだけだったため、使われなくなった要素に印が残り、幅が変わったままになっていた。
+    // 付け足すだけでは、使われなくなった要素に印が残り、幅が変わったままになる。
     const oldFrame = h("div", { "data-pip-obstacle": "thread-footer", class: "mx-auto w-full" });
     const oldColumn = h("div", {});
     const newFrame = h("div", { "data-pip-obstacle": "thread-footer" });
@@ -75,7 +75,7 @@ namespace ChatGptClassTaggerTests {
 
     tagger.clear();
 
-    // 移行元はclassList.removeだけだったため、class=""や空白を詰めたclass属性が残っていた。
+    // classList.removeだけでは、class=""や空白を詰めたclass属性が残る。
     assert.equal(serialize(root), before);
     assert.equal(withoutClass.hasAttribute("class"), false);
     assert.equal(tagger.taggedElementCount(), 0);

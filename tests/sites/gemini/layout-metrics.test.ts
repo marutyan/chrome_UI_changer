@@ -3,7 +3,7 @@ namespace GeminiLayoutMetricsTests {
   const assert = require("node:assert/strict");
   const { calculateLayoutMetrics, calculateComposerAlignment } = UiChanger.Gemini;
 
-  // 移行元のテストを移植したもの。期待値は設計文書の式から手で計算したリテラルで書く。
+  // 期待値は設計文書の式から手で計算したリテラルで書く。
   test("compact widths remain inside the available region", () => {
     const metrics = calculateLayoutMetrics(600);
     assert.equal(metrics.compact, true);

@@ -70,7 +70,7 @@ namespace GeminiLayoutStyleWriterTests {
   });
 
   test("regression: clear removes every attribute, variable, and the empty style attribute", () => {
-    // 移行元はCSS変数を消した後に空のstyle属性をhtml要素へ残していた。
+    // CSS変数を消すだけでは、html要素に空のstyle属性が残る。
     const { html, writer } = setup({ lang: "en" });
     writer.writeLayout(WIDE_METRICS);
     writer.writeComposerAlignment({ insetPx: 10, widthPx: 100 });

@@ -46,7 +46,7 @@ namespace UiChanger {
     getRoot(): Node;
   }
 
-  // 本番用の入口。移行元3拡張と同じく、bodyがなければdocumentElementを監視する。
+  // 本番用の入口。bodyがまだない間に開始しても監視できるよう、bodyがなければdocumentElementを監視する。
   const DOCUMENT_MUTATION_ENVIRONMENT: MutationWatcherEnvironment = {
     createObserver: (callback) => new MutationObserver(callback),
     getRoot: () => document.body ?? document.documentElement,
@@ -87,7 +87,7 @@ namespace UiChanger {
     }
   }
 
-  // Elementの追加または削除を含むかを判定する。ChatGPTとGeminiの移行元が使っていた判定で、テキストだけの変更を無視する。
+  // Elementの追加または削除を含むかを判定する。ChatGPTとGeminiが使い、テキストだけの変更では再計算しないようにする。
   export function hasAddedOrRemovedElement(records: readonly MutationRecord[]): boolean {
     return records.some(
       (record) => containsElement(record.addedNodes) || containsElement(record.removedNodes),
@@ -104,6 +104,7 @@ namespace UiChanger {
     callback: ResizeObserverCallback,
   ) => Pick<ResizeObserver, "observe" | "disconnect">;
 
+  // 本番用の作り方。ブラウザのResizeObserverをそのまま使う。
   const createDocumentResizeObserver: ResizeObserverFactory = (callback) =>
     new ResizeObserver(callback);
 

@@ -26,7 +26,7 @@ namespace GeminiConversationLocatorTests {
   });
 
   test("regression: a main element without conversation evidence is not applied", () => {
-    // 移行元は証拠のない<main>をfallbackとして返し、設定画面などにもレイアウトを適用していた。
+    // 証拠のない<main>を返すと、設定画面などにもレイアウトが適用される。
     const document = new FakeDocument();
     document.body.append(el("main", {}, el("h1"), el("p")));
     assert.equal(Gemini.findConversationRegion(asRoot(document)), null);
@@ -66,7 +66,7 @@ namespace GeminiConversationLocatorTests {
   });
 
   test("regression: ancestor collection stops at the turn instead of climbing to html", () => {
-    // 移行元は止める要素が祖先にないとhtml要素まで目印を付け、OFF後も残していた。
+    // 止める要素が祖先にないときに集めた祖先を返すと、html要素まで目印が付く。
     const message = el("model-response");
     const parent = el("div", {}, message);
     el("section", {}, parent);
@@ -132,7 +132,7 @@ namespace GeminiConversationLocatorTests {
   });
 
   test("regression: without a known container the frame climbs only through single-child wrappers", () => {
-    // 移行元はメッセージのない新規チャット画面で会話の列全体まで遡り、見出しごと本文幅へ狭めていた。
+    // メッセージのない新規チャット画面で会話の列全体まで遡ると、見出しごと狭めてしまう。
     const composer = el("div", { class: "input-area-container" });
     const wrapper = el("div", { class: "wrapper" }, el("div", { class: "input-shell" }, composer));
     const column = el("chat-window", {}, el("div", { class: "zero-state" }, el("h1")), wrapper);
