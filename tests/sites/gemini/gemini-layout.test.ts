@@ -255,7 +255,7 @@ namespace GeminiLayoutTests {
   });
 
   test("the same width measured by resize and by mutation gives the same values", () => {
-    // 移行元はResizeObserverのcontentRectとclientWidthの2種類の幅を使い、paddingがあると値が交互に変わっていた。
+    // ResizeObserverのcontentRectとclientWidthを混ぜて使うと、paddingがあるとき値が交互に変わる。
     const harness = createHarness();
     harness.layout.enable();
     const html = harness.page.document.documentElement;

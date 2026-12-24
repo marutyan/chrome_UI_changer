@@ -13,7 +13,7 @@ namespace SitesTests {
     );
   });
 
-  test("SITE_DEFINITIONS keeps the match patterns of the original extensions", () => {
+  test("SITE_DEFINITIONS lists the URL match patterns of each site", () => {
     assert.deepEqual(
       UiChanger.SITE_DEFINITIONS.map((site) => site.matches),
       [["https://chatgpt.com/*"], ["https://gemini.google.com/*"], ["https://x.com/*", "https://twitter.com/*"]],

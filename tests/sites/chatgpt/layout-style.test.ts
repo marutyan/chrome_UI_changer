@@ -59,7 +59,7 @@ namespace ChatGptLayoutStyleTests {
   });
 
   test("clear leaves no style attribute when there was none", () => {
-    // 移行元はremovePropertyだけだったため、html要素にstyle=""が残っていた。
+    // removePropertyだけでは、html要素にstyle=""が残る。
     const html = h("html", { lang: "ja" });
     const before = serialize(html);
     const writer = new LayoutStyleWriter(asElement(html));

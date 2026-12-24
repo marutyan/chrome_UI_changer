@@ -30,7 +30,7 @@ namespace XClassTaggerTests {
   });
 
   test("clear: DOMから外れた要素とmainの外の要素（行）からも外す", () => {
-    // 移行元はmainの内側だけを走査して外していたため、mainの外にある行のclassが残っていた。
+    // mainの内側だけを走査して外すと、mainの外にある行のclassが残る。
     const html = el("html");
     const row = html.append(el("div", { class: "css-row" }));
     const main = row.append(el("main"));

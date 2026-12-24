@@ -1,5 +1,5 @@
 // dist/content-x.css（実際に注入されるCSS）の単体テスト。OFFで何も効かないこと、名前がx-dom.tsと一致すること、
-// レイアウトの数値、移行元の直近の不具合（左ナビ幅、ツイート内メディア寸法、引用ツイートのアバター潰れ）の再発防止を確かめる。
+// レイアウトの数値、過去の不具合（左ナビ幅、ツイート内メディア寸法、引用ツイートのアバター潰れ）の再発防止を確かめる。
 namespace XContentCssTests {
   const test = require("node:test");
   const assert = require("node:assert/strict");
@@ -69,7 +69,7 @@ namespace XContentCssTests {
     assert.ok(css.includes('[data-uic-x-layout="compact"]'));
   });
 
-  test("レイアウトの数値が移行元と同じ（350px、30px、右余白20px、compact 600px、記事950px、1000px以下でサイドバー非表示）", () => {
+  test("レイアウトの数値が仕様どおり（350px、30px、右余白20px、compact 600px、記事950px、1000px以下でサイドバー非表示）", () => {
     const css = readCss();
     assert.ok(/--uic-x-sidebar-width:\s*350px/.test(css));
     assert.ok(/--uic-x-gap:\s*30px/.test(css));
@@ -113,7 +113,7 @@ namespace XContentCssTests {
   });
 
   test("左ナビ: 伸長だけを止め、固定px幅やmargin-left: autoを与えず、幅の遷移を止める", () => {
-    // 固定pxを与えるとXのナビ列（275px/88px）と食い違い、主カラムへ重なった（移行元 ef80122）。
+    // 固定pxを与えるとXのナビ列（275px/88px）と食い違い、主カラムへ重なる。
     const css = readCss();
     assert.ok(/header\[role="banner"\]\s*\{[^}]*flex:\s*0 0 auto !important/.test(css));
     assert.equal(/header\[role="banner"\][^{]*\{[^}]*[^-]width:\s*\d+px/.test(css), false);
@@ -122,7 +122,7 @@ namespace XContentCssTests {
   });
 
   test("ツイート内部の写真・動画・カード・引用・アバター・連結線の寸法を上書きしない", () => {
-    // 移行元 824e4f9（メディアのラッパー全幅化でサムネイルが幅0）と d275681（40px固定で引用の24pxアバターが0x0）。
+    // メディアの包みを全幅にするとサムネイルの幅が0になり、アバターを40pxに固定すると引用ツイートの24pxアバターが0x0になる。
     const css = readCss();
     for (const forbidden of [
       "tweetPhoto",

@@ -2,7 +2,7 @@
 <!--
   X（x.com / twitter.com）のE2E用fixture。実際のXのDOM構造（React Native for Webの入れ子のdiv、
   header[role=banner]、main[role=main]、primaryColumn、sidebarColumn、cellInnerDiv、ツイートのarticle、
-  写真・動画・カード・引用・アバター・連結線）を、2026年9月時点の移行元の観測に合わせて再現する。
+  写真・動画・カード・引用・アバター・連結線）を、2026年9月時点の観測に合わせて再現する。
   骨格（左ナビ列の左margin 60px、mainから主カラムまでの包み3段、サイドバーのmargin-right 70px、
   ホームのタイムラインの区画を囲む最大幅600pxの枠、主カラム直下のdivのaria-label="Timeline: …"）は、2026年9月26日に保存した実DOM（2180px幅）の構造に合わせた。
   本文、名前、画像は架空で、実在のアカウントや投稿を含まない。
@@ -289,7 +289,7 @@
     return navPx >= 275 ? 60 : 0;
   }
 
-  // サイドバーの右margin。実際のXは350pxのとき70px（2180px幅で観測）。290pxのときは未観測のため移行元の観測どおり10pxにする。
+  // サイドバーの右margin。実際のXは350pxのとき70px（2180px幅で観測）。290pxのときは2026年9月の実DOMで確かめておらず、それより前の観測に基づく10pxにする。
   function sidebarMarginPx(widthPx) {
     return widthPx >= 350 ? 70 : 10;
   }

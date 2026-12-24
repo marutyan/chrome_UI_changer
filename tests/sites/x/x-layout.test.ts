@@ -44,7 +44,7 @@ namespace XLayoutTests {
   });
 
   test("disable: 待ち中のtimerとフレーム予約を取り消し、無効化後に再タグ付けが走らない", () => {
-    // 移行元RefreshObserverはtimer後のrequestAnimationFrameを保持せず、stop後にもrefreshが1回走り得た。
+    // timerの後のフレーム予約まで取り消さないと、無効化した後に再タグ付けが1回走る。
     const harness = createHarness();
     const before = serialize(harness.page.html);
     harness.layout.enable();
@@ -213,7 +213,7 @@ namespace XLayoutTests {
 
   test("境界付近でも、CSSで変わるサイドバーの自然幅に引きずられてモードが振動しない", () => {
     // Xは画面1095px未満でサイドバーを290pxにすると仮定する。wideではCSSが350pxへ固定する。
-    // 移行元は実測幅を判定に使ったため、1050pxでcompact→（290pxで）wide→（350pxで）compact…と振動した。
+    // 実測幅を判定に使うと、1050pxでcompact→（290pxで）wide→（350pxで）compact…と振動する。
     const page = buildXHome();
     page.header.width = 88;
     page.sidebarColumn.width = () => (page.html.getAttribute("data-uic-x-layout") === "wide" ? 350 : 290);

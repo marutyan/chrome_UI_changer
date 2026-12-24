@@ -1,5 +1,5 @@
 // 単体テストが使うnode組み込みmoduleの最小限の型。
-// 単体テストは移行元と同じくmodule: noneの1ファイルへまとめてnodeで実行するため、requireで読み込み、@types/nodeは追加しない。
+// 単体テストはmodule: noneの1ファイルへまとめてnodeで実行するため、requireで読み込み、@types/nodeは追加しない。
 // 足りないAPIが必要になったら、ここへ使う分だけ追記する。
 
 // node:testのtest関数。

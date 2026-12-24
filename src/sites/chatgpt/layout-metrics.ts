@@ -20,7 +20,7 @@ namespace UiChanger.ChatGpt {
   // 会話キャンバスの最大幅（px）。
   const MAX_CANVAS_WIDTH_PX = 1680;
 
-  // main幅から寸法を計算する純関数。移行元と同じ式を使う。
+  // main幅から寸法を計算する純関数。
   // 余白 = clamp(16, 2.5% × W, 48)、キャンバス = min(W − 2 × 余白, 1680)。
   // 幅0、負数、NaN、Infinityは0として扱い、compactにして幅を上書きしない。
   export function calculateLayoutMetrics(mainWidthPx: number): LayoutMetrics {

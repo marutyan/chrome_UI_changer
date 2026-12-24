@@ -1,5 +1,5 @@
 // 探索（findLayoutRoots、planTags、findTimelineContainer、findWrappersBetween）とDOM変更の判定（isStructuralMutation、PageChangeClassifier）の単体テスト。
-// 移行元tests/selectors.test.tsを移植し、移行元の不具合の再発防止を足す。
+// ログイン画面への誤適用や、アプリ全体がまとめて描画されたときの検出漏れなど、過去の不具合の再発防止を含む。
 namespace XLayoutTargetsTests {
   const test = require("node:test");
   const assert = require("node:assert/strict");
@@ -37,7 +37,7 @@ namespace XLayoutTargetsTests {
   });
 
   test("findLayoutRoots: 主カラムがない画面（ログイン、読み込み中、ツイートだけのmain）はnullを返す", () => {
-    // 移行元は主カラムがなくてもmainを返し、ログイン画面のmainにもwideのCSSを当てていた。
+    // 主カラムがないときにmainを返すと、ログイン画面のmainにもwideのCSSが当たる。
     const loading = el("html");
     loading.append(el("body")).append(el("main", { role: "main" })).append(el("div", { role: "progressbar" }));
     assert.equal(X.findLayoutRoots(asRoot(loading)), null);
@@ -119,7 +119,7 @@ namespace XLayoutTargetsTests {
   });
 
   test("findWrappersBetween: 主カラムがmain直下なら主カラム自身を包み要素にしない", () => {
-    // 移行元はこの場合にmainの最初の子（主カラム自身）を包み要素にし、wideで主カラムを横並びのflexにしていた。
+    // mainの最初の子を無条件に包み要素とすると、主カラム自身がwideで横並びのflexになる。
     const main = el("main", { role: "main" });
     const primary = main.append(el("div", { "data-testid": "primaryColumn" }));
     main.append(el("div", { "data-testid": "sidebarColumn" }));
@@ -195,7 +195,7 @@ namespace XLayoutTargetsTests {
   });
 
   test("isStructuralMutation: 主カラムを子孫に含む部分木の追加を検出する（初回描画・SPA遷移）", () => {
-    // 移行元は追加された要素自身しか見ず、アプリ全体がまとめて描画されたときに再タグ付けしなかった。
+    // 追加された要素自身しか見ないと、アプリ全体がまとめて描画されたときに再タグ付けされない。
     const appRoot = el("div");
     appRoot.append(el("div")).append(el("div", { "data-testid": "primaryColumn" }));
     assert.equal(X.isStructuralMutation([mutation([appRoot])]), true);

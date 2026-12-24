@@ -72,7 +72,7 @@ const TABLE_CONTENTS = `${TABLES} table`;
 const COMPOSER = "form[data-chatgpt-composer]";
 const USER_BUBBLES = "[data-user-message-bubble]";
 
-// 以前の版の拡張を入れたまま取得したスナップショットがあるため、配信前にその印（属性、CSS変数、class）を取り除く。
+// 拡張を入れたまま取得したスナップショットでも標準の状態から測れるよう、配信前にその印（属性、CSS変数、class）を取り除く。
 function withoutExtensionTraces(html: string): string {
   return html
     .replace(/ data-uic-chatgpt-layout="[^"]*"/g, "")
