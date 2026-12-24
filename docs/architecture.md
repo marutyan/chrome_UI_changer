@@ -4,7 +4,7 @@
 
 - 1つのManifest V3拡張で、サイトごとに別のcontent script（`content-<id>.js`）とCSS（`content-<id>.css`）を注入する。manifestの`content_scripts`はサイトごとに1エントリで、`run_at`は`document_idle`。
 - 権限は`storage`だけにする。popupは`chrome.tabs.query`と`chrome.tabs.sendMessage`で現在タブへ問い合わせる。どちらも`tabs`権限なしで使え、URLを読まずに対象サイトかを判定できる。
-- TypeScriptは移行元3拡張と同じ`module: none` + `outFile` + namespace方式で、bundlerを使わない。共通部品は`UiChanger`、サイトは`UiChanger.ChatGpt` / `UiChanger.Gemini` / `UiChanger.X`に置く。
+- TypeScriptは`module: none` + `outFile` + namespace方式で、`tsc`だけで1ファイルにまとめる。bundlerは使わない。共通部品は`UiChanger`、サイトは`UiChanger.ChatGpt` / `UiChanger.Gemini` / `UiChanger.X`に置く。
 - サイト非依存の部品は`src/core/`に置き、サイト固有の判定はサイト側から渡す。
 
 ## 責務
@@ -70,19 +70,33 @@ content scriptの起動順は次のとおり。
 
 ## サイト実装の契約
 
-### 作るファイル
+### サイトを足すときに変える場所
+
+次を新しく作る。
 
 | ファイル | 内容 |
 |---|---|
 | `src/sites/<id>/*.ts` | `UiChanger.<Site>`名前空間に`SiteLayout`の実装と、その部品 |
 | `src/sites/<id>/index.ts` | `UiChanger.startSiteContentScript("<id>", new UiChanger.<Site>.<Layout>());`だけを書く |
 | `src/sites/<id>/content.css` | サイトのCSS。`dist/content-<id>.css`へ複製される |
-| `tsconfig.content.<id>.json` | `dist/content-<id>.js`を出すtsconfig。サイト担当が所有する |
+| `tsconfig.content.<id>.json` | `dist/content-<id>.js`を出すtsconfig |
+| `static/icons/sites/<ロゴ>.svg` | popupの行に出すロゴ |
 | `tests/sites/<id>/*.test.ts` | 単体テスト（`node:test`） |
 | `tests/e2e/<id>/*.spec.ts` | E2Eテスト（Playwright）。fixture HTMLは`tests/e2e/<id>/fixtures/`に置く |
 | `docs/sites/<id>.md` | サイト固有の設計、selector方針、手動確認手順 |
 
-`package.json`、`scripts/`、`tsconfig.base.json`、`static/manifest.json`、`src/core/`は変更しない。
+次の既存ファイルへ追記する。
+
+| ファイル | 変えること |
+|---|---|
+| `src/core/sites.ts` | `SiteId`と`SITE_DEFINITIONS`へサイトを足す。popupの行はここから作られる |
+| `static/manifest.json` | `content_scripts`へ、`SITE_DEFINITIONS`と同じ順序と`matches`で1エントリ足す。`description`のサイト名も直す |
+| `tsconfig.test.json` | サイトの実装（`index.ts`を除く）と単体テストを`files`へ足す |
+| `static/icons/sites/SOURCES.md` | ロゴの取得元とライセンスを書く |
+| `tests/core/`、`tests/e2e/core/`、`tests/e2e/popup/` | サイトの一覧を期待値に持つテスト（`sites.test.ts`、`settings-store.test.ts`、`extension-smoke.spec.ts`、`extension-reload.spec.ts`、`popup-appearance.spec.ts`）へ足す |
+| `README.md`、この文書の「サイト別の文書」、`package.json`の`description` | 対象サイトの説明を足す |
+
+`scripts/`は`tsconfig.content.<id>.json`からサイトを見つけるため、変えなくてよい。manifest、`SITE_DEFINITIONS`、`tsconfig.content.<id>.json`、`src/sites/`のサイトが一致することは`tests/core/project-structure.test.ts`が確かめる。
 
 ### tsconfig
 
@@ -98,7 +112,7 @@ content scriptの起動順は次のとおり。
 
 - `AnimationFrameThrottle`: 同じフレーム内の複数の要求を1回の実行にまとめる
 - `MutationWatcher`: `document.body`（なければ`documentElement`）の子要素の追加・削除を監視し、判定関数が真のときだけ通知する
-- `hasAddedOrRemovedElement`: ChatGPTとGeminiの移行元が使っていた判定（Elementの追加・削除があるか）
+- `hasAddedOrRemovedElement`: ChatGPTとGeminiが使う判定（Elementの追加・削除があるか）
 - `ResizeWatcher`: 1つの要素のサイズ変化を監視し、対象が差し替わったら付け替える
 
 ## popupの契約

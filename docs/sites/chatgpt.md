@@ -1,6 +1,6 @@
 # ChatGPT
 
-`https://chatgpt.com/*`の会話画面を横長ディスプレイへ合わせる。変えるのは会話の横幅と配置だけで、会話内容、フォント、色、送信処理、認証状態は変えない。移行元は`Chatgpt_chromeUIchanger`（namespace `Cguic`）。
+`https://chatgpt.com/*`の会話画面を横長ディスプレイへ合わせる。変えるのは会話の横幅と配置だけで、会話内容、フォント、色、送信処理、認証状態は変えない。
 
 ## 責務
 
@@ -34,7 +34,7 @@ ON/OFF設定、popupとの通信、起動処理は共通基盤（`src/core/`）�
 
 2026年9月26日に取得した実画面のスナップショット（会話3種類と新規チャット、ウィンドウ1456×812、サイドバーを閉じた状態）で確認した。スナップショットは個人の画面から取るためリポジトリへ入れない。
 
-以前の前提だった`[data-message-author-role]`、`article`、`[data-testid^="conversation-turn-"]`、`.markdown`、`pre`、`form[data-type="unified-composer"]`、`#thread-bottom-container`はどれも存在しない。
+`[data-message-author-role]`、`article`、`[data-testid^="conversation-turn-"]`、`.markdown`、`pre`、`form[data-type="unified-composer"]`、`#thread-bottom-container`はどれも存在しなかったため、目印に使わない。
 
 ```text
 main
@@ -74,7 +74,7 @@ main
 - 会話キャンバス: `min(W − 2 × 左右余白, 1680px)`
 - `W < 960px`ではcompactとし、幅の上書きをやめてChatGPT標準の表示にする。幅0、負数、NaNも同じ扱いにする。
 
-文章（段落、見出し、箇条書き、引用）、コード、表、数式、画像、思考時間の表示、操作ボタン、入力欄は、すべて会話キャンバス幅の1つの列に置く。本文とwide blockの幅の区別はない。配置は、ChatGPTが幅を決めるCSS変数を置き換えて作る。
+文章（段落、見出し、箇条書き、引用）、コード、表、数式、画像、思考時間の表示、操作ボタン、入力欄は、すべて会話キャンバス幅の1つの列に置く。文章だけを狭い列にすると、コードや表と左端・右端がそろわないため、幅を分けない。配置は、ChatGPTが幅を決めるCSS変数を置き換えて作る。
 
 - 会話列と入力欄の外枠の`--thread-content-max-width`を会話キャンバス幅にする。どちらもChatGPTの規則のまま中央に置かれるため、全要素の左端と右端がそろう。
 - 会話列と入力欄の外枠の`--wide-block-panel-max-width-override`を`100%`にする。ChatGPTは表や画像を会話列の右へはみ出させるが、この値でその上限が列の幅になり、右端が列からはみ出さない。
@@ -91,14 +91,6 @@ main
 | 2200px | 1940px | 390 / 1680 | 2070 |
 | 1600px（サイドバーなし） | 1600px | 40 / 1520 | 1560 |
 | 1220px | 960px | 284 / 912 | 1196 |
-
-### 以前の版から変えた配置
-
-以前の版は会話列を本文幅（`min(会話キャンバス, clamp(1200px, 80% × W, 1400px))`）にし、コード、表、数式、画像などのwide blockだけを会話キャンバス幅まで左右へ広げていた。今の版はユーザーの判断で、すべてを広い方（会話キャンバス幅）にそろえる。
-
-- 文章、思考時間の表示、操作ボタン、入力欄が会話キャンバス幅になる。
-- userの吹き出しの右端が会話キャンバスの右端にそろい、上限は会話キャンバス幅の70%になる。
-- wide blockの分類（`content-classifier.ts`）と、wide blockを負の`margin-inline`で広げる規則は削除した。
 
 ## selector方針
 
@@ -136,7 +128,7 @@ ChatGPTの更新で効かなくなった場合は、まず`chatgpt-selectors.ts`
 ## 既知の制約
 
 - ChatGPTのDOMは公開APIではない。fixtureは2026年9月の実DOMの構造を手で再現したもので、実画面との一致は手動確認と手元専用のスナップショットE2Eでしか保証できない。
-- 文章も会話キャンバス幅（最大1680px）で表示されるため、広い画面では1行が長くなる（ユーザーの判断）。
+- 文章も会話キャンバス幅（最大1680px）で表示されるため、広い画面では1行が長くなる。全要素の両端をそろえることを優先した仕様である。
 - 監視は要素の追加・削除だけで、ChatGPTがclass属性や`data-composer-placement`だけを書き換えた場合は、次に要素が増減するまで印が付き直らない。
 - 寸法は`main`の幅から決める。右側のパネルなどで会話の領域だけが狭くなった場合、会話列と入力欄はChatGPTの`w-full`で領域に収まるが、compactへの切り替えは`main`の幅で判定する。
 - 縦のscrollbarが幅を持つ環境（Windowsなど）では、会話列はscrollbarの分だけ狭い領域の中央に、入力欄は領域全体の中央に置かれるため、左端がscrollbar幅の半分ずれると推測する（構造からの推測で未確認。ChatGPT標準の表示でも同じ構造）。
@@ -156,7 +148,7 @@ UIC_SNAPSHOT_DIR=/path/to/snapshots npx playwright test tests/e2e/chatgpt/snapsh
 UIC_SNAPSHOT_DIR=/path/to/snapshots CHATGPT_SCREENSHOT_DIR=/path/to/shots npx playwright test tests/e2e/chatgpt/snapshot.spec.ts
 ```
 
-フォルダには`uic-snap-chatgpt-conversation-code.html`、`uic-snap-chatgpt-conversation-math.html`、`uic-snap-chatgpt-conversation-table.html`、`uic-snap-chatgpt-newchat.html`を置く。以前の版の拡張を入れたまま取得したスナップショットでも動くよう、配信前に拡張の印を取り除く。
+フォルダには`uic-snap-chatgpt-conversation-code.html`、`uic-snap-chatgpt-conversation-math.html`、`uic-snap-chatgpt-conversation-table.html`、`uic-snap-chatgpt-newchat.html`を置く。拡張を入れたまま取得したスナップショットでも動くよう、配信前に拡張の印を取り除く。
 
 ### スナップショットE2Eの実測値（2026年9月26日）
 
@@ -174,14 +166,7 @@ UIC_SNAPSHOT_DIR=/path/to/snapshots CHATGPT_SCREENSHOT_DIR=/path/to/shots npx pl
 
 ## 手動確認
 
-実行していない項目をPASSにしない。確認したcommit SHAとChromeのバージョンを記録する。上のスナップショットE2Eは実画面の構造での寸法を確かめるが、React、仮想スクロール、ストリーミングは動かないため、次の項目は実機で確かめる。
-
-### 環境
-
-- Commit SHA: 要記入
-- Chrome version: 要記入
-- OS: 要記入
-- 画面解像度: 要記入
+上のスナップショットE2Eは実画面の構造での寸法を確かめるが、React、仮想スクロール、ストリーミングは動かないため、次の項目は実機で確かめる。結果を残すときは、commit SHA、Chromeのバージョン、OS、画面解像度を添え、実行していない項目を合格にしない。
 
 ### 準備
 
@@ -193,45 +178,43 @@ UIC_SNAPSHOT_DIR=/path/to/snapshots CHATGPT_SCREENSHOT_DIR=/path/to/shots npx pl
 
 ### チェックリスト
 
-| 項目 | 結果 | 観測結果 |
-|---|---|---|
-| 通常の長文回答が会話キャンバス幅（最大1680px）で表示される | NOT RUN | |
-| 見出し・箇条書き・引用が会話キャンバス幅で表示される | NOT RUN | |
-| 思考時間の表示と操作ボタン（コピーなど）が本文と同じ左端にそろう | NOT RUN | |
-| 長いコードブロックが会話キャンバス幅で、コード内だけ横スクロールする | NOT RUN | |
-| コードブロックの見出し（言語名とコピー）がスクロール中も上に残る | NOT RUN | |
-| 列数の多い表が会話キャンバス幅までに収まり、右端が本文からはみ出さず、表の中だけ横スクロールする | NOT RUN | |
-| 列の少ない短い表の外枠と罫線が本文と同じ幅になる | NOT RUN | |
-| 表のコピーなどの操作ボタンが表の右上に出る | NOT RUN | |
-| 画像・グラフが会話キャンバス幅に収まり、右端が本文からはみ出さない | NOT RUN | |
-| ブロック数式が会話キャンバス幅で表示され、長い数式は数式の中だけ横スクロールする | NOT RUN | |
-| Deep Researchの結果・ツールのカード | NOT RUN | |
-| 検索結果・出典の表示が崩れない | NOT RUN | |
-| userの発言が右寄せで、吹き出しの右端が本文と入力欄の右端にそろう | NOT RUN | |
-| userの添付画像が右寄せのまま | NOT RUN | |
-| 本文、コード、表、数式、入力欄の左端・幅がそろう（1600px以上の画面を含む） | NOT RUN | |
-| 入力欄の添付・ツールのメニューが開ける | NOT RUN | |
-| 回答のストリーミング中と完了後に崩れない | NOT RUN | |
-| 長い会話をスクロールして、後から描画されたターンも同じ幅になる | NOT RUN | |
-| 新規チャット画面は変わらず、popupが「Page not supported」 | NOT RUN | |
-| 新規チャットで最初の送信後に会話へ適用される | NOT RUN | |
-| サイドバーの開閉に追従する | NOT RUN | |
-| ウィンドウ幅を960px前後で変えても点滅しない | NOT RUN | |
-| 過去のチャットへのSPA遷移 | NOT RUN | |
-| プロジェクト内のチャット | NOT RUN | |
-| popupでOFF→標準表示へ戻る→ON | NOT RUN | |
-| popupの状態表示（Active / window too narrow / Page not supported） | NOT RUN | |
-| ダークモード | NOT RUN | |
-| ライトモード | NOT RUN | |
-| Chrome zoom 80% | NOT RUN | |
-| Chrome zoom 100% | NOT RUN | |
-| Chrome zoom 125% | NOT RUN | |
-| ページ全体の横スクロールが出ない | NOT RUN | |
-| 設定画面を開いても設定の表示は変わらない | NOT RUN | |
-| GPT一覧・ライブラリ・画像・Codexなどの画面へ誤適用しない（popupが「Page not supported」） | NOT RUN | |
-| GPT編集画面のプレビュー | NOT RUN | |
-| Canvasを開いた会話 | NOT RUN | |
-| 右側のパネル（出典など）を開いた会話 | NOT RUN | |
+- 通常の長文回答が会話キャンバス幅（最大1680px）で表示される
+- 見出し・箇条書き・引用が会話キャンバス幅で表示される
+- 思考時間の表示と操作ボタン（コピーなど）が本文と同じ左端にそろう
+- 長いコードブロックが会話キャンバス幅で、コード内だけ横スクロールする
+- コードブロックの見出し（言語名とコピー）がスクロール中も上に残る
+- 列数の多い表が会話キャンバス幅までに収まり、右端が本文からはみ出さず、表の中だけ横スクロールする
+- 列の少ない短い表の外枠と罫線が本文と同じ幅になる
+- 表のコピーなどの操作ボタンが表の右上に出る
+- 画像・グラフが会話キャンバス幅に収まり、右端が本文からはみ出さない
+- ブロック数式が会話キャンバス幅で表示され、長い数式は数式の中だけ横スクロールする
+- Deep Researchの結果・ツールのカード
+- 検索結果・出典の表示が崩れない
+- userの発言が右寄せで、吹き出しの右端が本文と入力欄の右端にそろう
+- userの添付画像が右寄せのまま
+- 本文、コード、表、数式、入力欄の左端・幅がそろう（1600px以上の画面を含む）
+- 入力欄の添付・ツールのメニューが開ける
+- 回答のストリーミング中と完了後に崩れない
+- 長い会話をスクロールして、後から描画されたターンも同じ幅になる
+- 新規チャット画面は変わらず、popupが「Page not supported」
+- 新規チャットで最初の送信後に会話へ適用される
+- サイドバーの開閉に追従する
+- ウィンドウ幅を960px前後で変えても点滅しない
+- 過去のチャットへのSPA遷移
+- プロジェクト内のチャット
+- popupでOFF→標準表示へ戻る→ON
+- popupの状態表示（Active / window too narrow / Page not supported）
+- ダークモード
+- ライトモード
+- Chrome zoom 80%
+- Chrome zoom 100%
+- Chrome zoom 125%
+- ページ全体の横スクロールが出ない
+- 設定画面を開いても設定の表示は変わらない
+- GPT一覧・ライブラリ・画像・Codexなどの画面へ誤適用しない（popupが「Page not supported」）
+- GPT編集画面のプレビュー
+- Canvasを開いた会話
+- 右側のパネル（出典など）を開いた会話
 
 ### 失敗時に記録すること
 
