@@ -78,7 +78,6 @@ content scriptの起動順は次のとおり。
 | `src/sites/<id>/index.ts` | `UiChanger.startSiteContentScript("<id>", new UiChanger.<Site>.<Layout>());`だけを書く |
 | `src/sites/<id>/content.css` | サイトのCSS。`dist/content-<id>.css`へ複製される |
 | `tsconfig.content.<id>.json` | `dist/content-<id>.js`を出すtsconfig。サイト担当が所有する |
-| `tsconfig.test.<id>.json` | `.test-dist/<id>.test.js`を出す単体テストのtsconfig。サイト担当が所有する |
 | `tests/sites/<id>/*.test.ts` | 単体テスト（`node:test`） |
 | `tests/e2e/<id>/*.spec.ts` | E2Eテスト（Playwright）。fixture HTMLは`tests/e2e/<id>/fixtures/`に置く |
 | `docs/sites/<id>.md` | サイト固有の設計、selector方針、手動確認手順 |
@@ -87,7 +86,7 @@ content scriptの起動順は次のとおり。
 
 ### tsconfig
 
-`files`は依存される順に並べる。`module: none` + `outFile`では並び順がそのまま出力順になるため、共通部品を先に、`index.ts`を最後に置く。共通部品の一覧は既存の`tsconfig.content.<id>.json`と同じにする。単体テストのtsconfigには`index.ts`を入れない（読み込んだ時点でchrome APIを呼ぶため）。
+`files`は依存される順に並べる。`module: none` + `outFile`では並び順がそのまま出力順になるため、共通部品を先に、`index.ts`を最後に置く。共通部品の一覧は既存の`tsconfig.content.<id>.json`と同じにする。`tsconfig.test.json`には`index.ts`を入れない（読み込んだ時点でchrome APIを呼ぶため）。
 
 ### CSS
 
@@ -111,7 +110,7 @@ content scriptの起動順は次のとおり。
 
 ## テスト
 
-- 単体テスト: `tests/core/`（共通基盤）と`tests/sites/<id>/`（サイト）。`tsconfig.test.<name>.json`ごとに1ファイルへまとめ、`node --test`で全部実行する。
+- 単体テスト: `tests/core/`（共通基盤）と`tests/sites/<id>/`（サイト）。全サイト分を`tsconfig.test.json`で`.test-dist/unit.test.js`へまとめ、`node --test`で実行する。1つのプロセスで動くため、テストで変えたglobalは元へ戻す。`tsconfig.test.json`の`files`に載せたテストだけが実行される。
 - E2E: `tests/e2e/`。`tests/e2e/helpers/`の共有helperを使う。
   - `extension-test.ts`: `dist/`を読み込んだChromiumを`launchPersistentContext`で起動する`test`。拡張IDは`dist/`の絶対パスから計算する（Chromeが展開済み拡張のIDを決める方法と同じ）。service workerを持たないため、Playwrightからは他の方法でIDを得られない。
   - `site-fixtures.ts`: `page.route`相当の`context.route`で実サイトのURLへローカルのHTMLを返し、それ以外のhttp(s)には404を返す。実サイトへは通信しない。

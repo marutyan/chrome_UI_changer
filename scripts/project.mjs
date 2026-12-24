@@ -1,6 +1,5 @@
 // buildとtestのscriptが共有するプロジェクト構成。
-// サイトはルートのtsconfig.content.<id>.jsonから、単体テストはtsconfig.test.<name>.jsonから自動で見つけ、
-// サイトやテストを足すときにscriptを編集しなくて済むようにする。
+// サイトはルートのtsconfig.content.<id>.jsonから自動で見つけ、サイトを足すときにscriptを編集しなくて済むようにする。
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,22 +10,12 @@ export const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
 const TSC_PATH = require.resolve("typescript/bin/tsc");
 
-// ルート直下のファイル名から、パターンの1番目のグループを名前順に集める。
-function collectNames(pattern) {
-  return readdirSync(ROOT)
-    .map((fileName) => pattern.exec(fileName)?.[1])
-    .filter((name) => name !== undefined)
-    .sort();
-}
-
-// tsconfig.content.<id>.jsonがあるサイトのidを返す。
+// tsconfig.content.<id>.jsonがあるサイトのidを名前順に返す。buildと型検査が対象のサイトを決めるために使う。
 export function discoverSiteIds() {
-  return collectNames(/^tsconfig\.content\.([a-z0-9-]+)\.json$/);
-}
-
-// tsconfig.test.<name>.jsonがある単体テストの名前を返す。各tsconfigは.test-dist/<name>.test.jsへ出力する。
-export function discoverTestNames() {
-  return collectNames(/^tsconfig\.test\.([a-z0-9-]+)\.json$/);
+  return readdirSync(ROOT)
+    .map((fileName) => /^tsconfig\.content\.([a-z0-9-]+)\.json$/.exec(fileName)?.[1])
+    .filter((siteId) => siteId !== undefined)
+    .sort();
 }
 
 // コマンドを実行し、失敗したら終了コードを付けて例外にする。

@@ -1,7 +1,8 @@
 // Geminiの単体テストで使う最小限のDOMの偽物。nodeにはDOMがないため、実装が使うAPIとselectorだけを再現する。
 // selectorは移行元テストの偽物と同じく、タグ、class、属性（=、~=、*=、存在、iフラグ）、:scope、*、子と子孫の結合子を扱う。
 namespace GeminiFakeDom {
-  // hasAddedOrRemovedElementがNode.ELEMENT_NODEを参照するため、nodeに無いNodeを用意する。単体テストは1ファイル1プロセスで動く。
+  // hasAddedOrRemovedElementがNode.ELEMENT_NODEを参照するため、nodeに無いNodeを用意する。
+  // 単体テストは全サイト分が1プロセスで動く。ほかのサイトのテストへ影響しないよう、未定義のときだけ本物と同じ値を入れる。
   if ((globalThis as { Node?: unknown }).Node === undefined) {
     (globalThis as { Node?: unknown }).Node = { ELEMENT_NODE: 1 };
   }
