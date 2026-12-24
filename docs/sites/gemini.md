@@ -168,7 +168,7 @@ Gemini更新後に表示が効かない場合は、まず`gemini-selectors.ts`�
 | 入力欄の枠 | `.bottom-container`、なければ`input-container`、どちらもなければ子が1つだけの包み要素（最大5段）に限る | 会話の列まで遡ると、新規チャット画面で見出しごと狭める |
 | 本文の親 | 入れ子でないMarkdownをすべて対象にする | 思考過程の欄が回答より前にあると、最初のMarkdownだけでは回答が対象から漏れる |
 | 幅の計測 | DOM変更時もリサイズ時も`clientWidth`を使う | `contentRect.width`と混ぜると、paddingがあるとき値が交互に変わる |
-| 非表示・幅0 | 何も書かず「Page not supported」とし、表示されたら再計算する | 0pxの不正な寸法を書かない |
+| 非表示・幅0 | 寸法のCSS変数とルートの属性を外して「Page not supported」とし、表示されたら再計算する。会話要素に付けた目印は残す | 0pxの不正な寸法を書かない |
 | 全幅にする要素 | `box-sizing: border-box`を付ける | paddingを持つ要素で横スクロールが出るのを防ぐ |
 
 ## 既知の制約
