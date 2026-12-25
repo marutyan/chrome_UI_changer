@@ -11,6 +11,14 @@ ChatGPT、Gemini、Xの画面を横長ディスプレイに合わせて広げる
 
 対象URLは`https://chatgpt.com/*`、`https://gemini.google.com/*`、`https://x.com/*`、`https://twitter.com/*`です。Chromeの権限は`storage`だけを使い、保存するのはサイトごとのON/OFFだけです。外部通信はせず、会話、投稿、入力内容、Cookieを保存も送信もしません。
 
+## 仕組み
+
+![UI Changerの構成図](docs/architecture.png)
+
+popupのスイッチがサイトごとのON/OFFを保存し、その変更通知を受けたタブのcontent scriptが、`html`要素に属性を付け外しします。CSSは属性が付いている間だけ効きます。
+
+図はChatGPTのタブの例です。GeminiとXのタブでも、サイト別のcontent scriptとCSSが同じ形で動きます。スイッチをOFFにしたときと、対象の画面を特定できないときは、属性を外してサイト標準の表示へ戻します。
+
 ## 使い方
 
 Node.js 22以上とnpmが必要です。
